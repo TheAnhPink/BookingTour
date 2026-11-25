@@ -147,5 +147,3 @@ II. ADMIN (QUẢN TRỊ)
 
 &#x20;  - Xóa: DELETE /admin/khuyen-mai/{maKhuyenMai}
 
-
-

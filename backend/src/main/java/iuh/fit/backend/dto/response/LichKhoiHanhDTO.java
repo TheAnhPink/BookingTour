@@ -19,6 +19,6 @@ public class LichKhoiHanhDTO {
     private Integer soChoConLai;
     private String trangThai;
 
-    private String khachSan;
+    private String tenKhachSan;
     private Integer hangSaoKhachSan;
 }
