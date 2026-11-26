@@ -3,18 +3,19 @@ import { Tour } from "../types/tourTypes";
 import axiosClient from "../api/axiosClient";
 import { PageResponse } from "../types/apiTypes";
 
-export const fetchTour= createAsyncThunk<Tour[]>(
+export const fetchTour= createAsyncThunk<PageResponse<Tour>,{trang?: number, size?: number}>(
     "tour/fetchTour",
-    async()=>{
-        const resp= await axiosClient.get<PageResponse<Tour>>("/tour")
-        return resp.data.content
+    async({trang=0,size=10})=>{
+        const resp= await axiosClient.get<PageResponse<Tour>>(`/tour?page=${trang}&size=${size}`)
+        return resp.data
     }
 )
 
 
 const initialState={
     list: []as Tour[],
-    loading: false
+    loading: false,
+    tongSoTrang: 0
 }
 
 const tourSlice= createSlice({
@@ -27,7 +28,8 @@ const tourSlice= createSlice({
         })
         .addCase(fetchTour.fulfilled,(state, action)=>{
             state.loading= false
-            state.list= action.payload
+            state.list= action.payload.content
+            state.tongSoTrang= action.payload.totalPages
         })
         .addCase(fetchTour.rejected, (state)=>{
             state.loading= false

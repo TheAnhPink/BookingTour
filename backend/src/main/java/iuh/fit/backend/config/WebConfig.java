@@ -1,8 +1,14 @@
 package iuh.fit.backend.config;
 
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.List;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -12,6 +18,27 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins("http://localhost:5173", "http://localhost:8081") // Cho phép cổng của React Vite
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
+//        Cho phép Frontend đọc Header Authorization trong response
+                .exposedHeaders("Authorization")
+//        Cho phép gửi thông tin xác thực như Cookie
                 .allowCredentials(true);
     }
+    // Thêm hàm này để spring security kiểm tra vì security kiểm tra trước mvc
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource(){
+        CorsConfiguration config= new CorsConfiguration();
+        config.setAllowedOrigins(List.of("http://localhost:5173","http://localhost:8081"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Authorization"));
+        config.setAllowCredentials(true);
+        // kết quả kiểm tra CORS trong 1 tiếng để giảm số lần gửi
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+//        Áp dụng bộ quy định config cho tất cả URL của Backend
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
 }

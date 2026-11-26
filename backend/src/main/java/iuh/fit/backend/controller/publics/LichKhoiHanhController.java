@@ -21,5 +21,4 @@ public class LichKhoiHanhController {
         return lichKhoiHanhService.getLichKhoiHanhVaKhachSanTheoTour(maTour);
     }
 
-
 }

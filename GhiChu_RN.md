@@ -1,4 +1,4 @@
-cac thu vien: 
+cac thu vien:
 
 
 
@@ -25,4 +25,9 @@ npx expo install @react-navigation/bottom-tabs
 3\. Reducer đã đăng ký xử lý action nào bằng addCase() thì sẽ thực thi hàm xử lý của action đó.
 
 4\. State được cập nhật và Component nhận dữ liệu mới thông qua useSelector.
+
+
+
+* **Security**
+1. Spring Security có Filter Chain riêng, xử lý request trước khi request đến Spring MVC.Vì vậy, cần cung cấp cấu hình CORS cho cả Security Filter Chain.
 

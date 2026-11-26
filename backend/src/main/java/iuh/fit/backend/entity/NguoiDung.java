@@ -72,4 +72,8 @@ public class NguoiDung {
         if (ngaySinh == null) return false;
         return Period.between(ngaySinh, LocalDate.now()).getYears() >= 18;
     }
+
+    public Boolean getTrangThai() {
+        return this.trangThai;
+    }
 }

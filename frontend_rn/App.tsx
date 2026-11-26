@@ -9,13 +9,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {createNativeStackNavigator} from '@react-navigation/native-stack'
 import { NavigationContainer } from '@react-navigation/native';
 import DetailScreen from './src/screens/DetailScreen';
+import MainTabs from './src/navigation/MainTabs';
 
 
 export type RootStackParamList = {
-  Home: undefined,
-  List: undefined;             
+  MainTabs: undefined,            
   Detail: { maTour: number };   
 };
+
+export type TabParamList={
+  Home: undefined,
+  List: undefined,
+  Profile: undefined
+}
 
 const queryClient = new QueryClient();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -26,8 +32,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <NavigationContainer>
           <Stack.Navigator>
-            <Stack.Screen name="Home" component={HomeScreen}></Stack.Screen>
-            <Stack.Screen name="List" component={ListTourScreen}></Stack.Screen>
+            <Stack.Screen name="MainTabs" component={MainTabs} options={{headerShown: false}}></Stack.Screen>
             <Stack.Screen name="Detail" component={DetailScreen}></Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>
