@@ -19,6 +19,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
+import java.security.Security;
+
 @Configuration
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
@@ -46,7 +48,7 @@ public class SecurityConfig {
 
     @Bean
 //   cấu hình cách Spring Security kiểm tra tài khoản và mật khẩu khi đăng nhập
-    public DaoAuthenticationProvider authenticationProvider() {
+    public DaoAuthenticationProvider daoAuthenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
         return provider;
@@ -63,6 +65,7 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                //              STATELESS là Backend không sử dụng HTTP Session để lưu trạng thái đăng nhập
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
@@ -91,7 +94,10 @@ public class SecurityConfig {
                         // 6. Còn lại phải đăng nhập
                         .anyRequest().authenticated()
                 )
-                .authenticationProvider(authenticationProvider())
+                // đăng ký cách xác thực theo hàm đã tạo phía trên
+                .authenticationProvider(daoAuthenticationProvider())
+//        Khi fe gửi request có JWT, Spring Security sẽ cho request đi qua JwtAuthenticationFilter trước UsernamePasswordAuthenticationFilter
+//                lớp jwtAuthenticationFilter kiểm tra xem fe có gửi jwt qua ko
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

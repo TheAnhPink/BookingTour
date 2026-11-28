@@ -17,6 +17,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
 
     @Value("${app.jwt.expiration-ms}")
-    private long expirationMs;
+    private long tgHetHan;
 
     public AuthServiceImpl(NguoiDungRepository nguoiDungRepository,
                            PasswordEncoder passwordEncoder,
@@ -58,7 +59,7 @@ public class AuthServiceImpl implements AuthService {
         NguoiDung nd = new NguoiDung();
         nd.setHoTen(req.getHoTen());
         nd.setEmail(req.getEmail());
-        // mã hóa BCrypt trước khi lưu — không bao giờ lưu plain text
+        // mã hóa BCrypt trước khi lưu
         nd.setMatKhau(passwordEncoder.encode(req.getMatKhau()));
         nd.setSoDienThoai(req.getSoDienThoai());
         nd.setNgaySinh(req.getNgaySinh());
@@ -73,6 +74,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public DangNhapResponse dangNhap(DangNhapRequest req) {
         try {
+
+//            Tạo yêu cầu xác thực từ tài khoản và mật khẩu FE gửi lên.
+//            DaoAuthenticationProvider tự gọi CustomUserDetailsService.loadUserByUsername() để tìm tài khoản trong DB.
+//            Dùng PasswordEncoder.matches() kiểm tra mật khẩu FE nhập với mật khẩu đã mã hóa trong DB.
+//            Nếu đúng, trả về Authentication đã xác thực, chứa thông tin người dùng (UserPrincipal).
+//            Nếu sai, phát sinh lỗi xác thực.
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             req.getDinhDanh().trim(),
@@ -88,9 +95,9 @@ public class AuthServiceImpl implements AuthService {
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
 
             return DangNhapResponse.builder()
-                    .accessToken(token)
-                    .tokenType("Bearer")
-                    .expiresIn(expirationMs / 1000)
+                    .maTruyCap(token)
+                    .loaiToken("Bearer")
+                    .thoiGianHetHan(tgHetHan / 1000)
                     .nguoiDung(toDTO(nd))
                     .build();
         } catch (BadCredentialsException e) {

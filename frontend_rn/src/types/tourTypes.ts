@@ -19,3 +19,9 @@ export type ChiTietTour= Tour &{
     lichTrinhs: LichTrinh[],
     lichKhoiHanhs: LichKhoiHanh[]
 }
+
+export type LoaiTour={
+    maLoaiTour: number,
+    tenLoaiTour: string,
+    moTa: string
+}

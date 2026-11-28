@@ -4,8 +4,8 @@ import lombok.*;
 
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class DangNhapResponse {
-    private String accessToken;
-    private String tokenType;    // "Bearer"
-    private Long expiresIn;      // giây
+    private String maTruyCap;
+    private String loaiToken;
+    private Long thoiGianHetHan;      // giây
     private NguoiDungDTO nguoiDung;
 }

@@ -11,7 +11,7 @@ public class NguoiDungDTO {
     private String soDienThoai;
     private LocalDate ngaySinh;
     private String cccdHoChieu;
-    private String vaiTro;       // "KHACH_HANG" | "QUAN_TRI_VIEN"
+    private String vaiTro;
     private Boolean trangThai;
     private LocalDate ngayTao;
 }

@@ -14,6 +14,10 @@ npx expo install @tanstack/react-query
 
 npx expo install @react-navigation/bottom-tabs
 
+npm install @react-native-picker/picker --save
+
+npx expo install @expo/vector-icons
+
 
 
 * **createAsyncThunk**
@@ -29,5 +33,5 @@ npx expo install @react-navigation/bottom-tabs
 
 
 * **Security**
-1. Spring Security có Filter Chain riêng, xử lý request trước khi request đến Spring MVC.Vì vậy, cần cung cấp cấu hình CORS cho cả Security Filter Chain.
+1. Spring Security có Filter Chain riêng, xử lý request trước khi request đến Spring MVC. Vì vậy, cần cung cấp cấu hình CORS cho cả Security Filter Chain.
 

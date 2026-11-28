@@ -41,4 +41,10 @@ public class AuthController {
         authService.doiMatKhau(req);
         return ResponseEntity.ok("Đổi mật khẩu thành công!");
     }
+    @PostMapping("/dang-xuat")
+    public ResponseEntity<String> dangXuat() {
+        // Với JWT stateless, server KHÔNG giữ session → không có gì để xóa.
+        // FE sẽ tự xóa token khỏi localStorage/SecureStore.
+        return ResponseEntity.ok("Đăng xuất thành công!");
+    }
 }

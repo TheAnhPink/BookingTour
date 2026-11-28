@@ -27,6 +27,8 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         body.put("error", "UNAUTHORIZED");
         body.put("message", "Bạn cần đăng nhập để truy cập tài nguyên này!");
         body.put("path", request.getRequestURI());
-        objectMapper.writeValue(response.getOutputStream(), body);
+
+        String json = objectMapper.writeValueAsString(body);
+        response.getOutputStream().write(json.getBytes("UTF-8"));
     }
 }
