@@ -74,6 +74,7 @@ public class SecurityConfig {
 
                         // 2. Public GET (tour, loại, ks, km, đánh giá, lịch)
                         .requestMatchers(HttpMethod.GET,
+                                "/api/home/**",
                                 "/api/tour/**",
                                 "/api/loai-tour/**",
                                 "/api/khach-san/**",

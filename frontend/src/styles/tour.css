@@ -1,4 +1,8 @@
-/* ========== BANNER TRANG TOUR ========== */
+/* ==========================================
+   1. TRANG DANH SÁCH TOUR (TOUR LIST)
+   ========================================== */
+
+/* Banner tiêu đề */
 .tour-page-banner {
     background: #005a8c;
     color: #fff;
@@ -11,7 +15,7 @@
     margin-bottom: 10px;
 }
 
-/* ========== LAYOUT TRANG TOUR ========== */
+/* Layout 2 cột */
 .tour-layout {
     display: flex;
     gap: 40px;
@@ -56,6 +60,7 @@
 /* --- Cột phải: Danh sách --- */
 .tour-results {
     flex: 1;
+    min-width: 0;
 }
 
 .tour-toolbar {
@@ -89,17 +94,19 @@
     overflow: hidden;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
     border: 1px solid #eee;
-    transition: box-shadow 0.3s;
+    transition: box-shadow 0.3s, transform 0.3s;
 }
 
 .tour-card-horizontal:hover {
     box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
 }
 
 .tour-card-img {
     width: 320px;
     position: relative;
     flex-shrink: 0;
+    background: #eee;
 }
 
 .tour-card-img img {
@@ -198,6 +205,8 @@
     font-weight: 600;
     cursor: pointer;
     transition: background 0.2s;
+    text-decoration: none;
+    display: inline-block;
 }
 
 .btn-view-tour:hover {
@@ -213,25 +222,290 @@
 }
 
 .page-btn {
-    width: 40px;
+    min-width: 40px;
     height: 40px;
+    padding: 0 10px;
     border: 1px solid #ddd;
     background: #fff;
-    border-radius: 50%;
+    border-radius: 50%; /* Hình tròn */
     cursor: pointer;
     font-weight: 600;
+    transition: all 0.2s;
 }
 
-.page-btn.active, .page-btn:hover {
+.page-btn.active, .page-btn:hover:not(:disabled) {
     background: #005a8c;
     color: #fff;
     border-color: #005a8c;
 }
 
-/* Responsive */
+.page-btn:disabled {
+    background: #f5f5f5;
+    color: #aaa;
+    cursor: not-allowed;
+    border-color: #eee;
+}
+
+/* Trạng thái Loading */
+.loading-state {
+    text-align: center;
+    padding: 50px;
+    font-size: 18px;
+    color: #666;
+}
+
+
+/* ==========================================
+   2. TRANG CHI TIẾT TOUR (TOUR DETAIL)
+   ========================================== */
+.tour-detail-page {
+    padding-bottom: 60px;
+}
+
+.detail-hero {
+    height: 450px;
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+}
+
+.detail-hero .hero-overlay {
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 50%, transparent 100%);
+    width: 100%;
+    padding: 50px 0;
+    color: #fff;
+}
+
+.detail-hero .badge {
+    background: #f4b400;
+    color: #102C40;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-block;
+    margin-bottom: 15px;
+}
+
+.detail-hero h1 {
+    font-size: 42px;
+    margin-bottom: 15px;
+    max-width: 800px;
+    line-height: 1.2;
+}
+
+.detail-hero .hero-meta {
+    font-size: 18px;
+    opacity: 0.9;
+}
+
+.detail-layout {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 40px;
+    padding: 50px 0;
+}
+
+.detail-main {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+
+.detail-card {
+    background: #fff;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+}
+
+.detail-card h2 {
+    font-size: 24px;
+    color: #1a2b3c;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.detail-card p {
+    color: #555;
+    line-height: 1.8;
+}
+
+.itinerary-item {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.itinerary-day {
+    background: #005a8c;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 30px;
+    font-weight: 700;
+    height: fit-content;
+    white-space: nowrap;
+}
+
+.itinerary-content h4 {
+    font-size: 18px;
+    color: #1a2b3c;
+    margin-bottom: 8px;
+}
+
+.image-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.image-gallery img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* Sidebar Booking Box */
+.detail-sidebar {
+    position: relative;
+}
+
+.booking-box {
+    background: #fff;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    position: sticky;
+    top: 100px;
+    border-top: 5px solid #f4b400;
+}
+
+.price-header span {
+    color: #888;
+    font-size: 14px;
+}
+
+.price-header h3 {
+    font-size: 28px;
+    color: #e74c3c;
+    margin-top: 5px;
+}
+
+.price-header h3 span {
+    font-size: 14px;
+    color: #666;
+    font-weight: normal;
+}
+
+.booking-box hr {
+    border: none;
+    border-top: 1px solid #eee;
+    margin: 20px 0;
+}
+
+.schedule-section h4 {
+    font-size: 16px;
+    margin-bottom: 15px;
+    color: #1a2b3c;
+}
+
+.date-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.date-list li {
+    padding: 12px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+.date-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+
+.date-info .date {
+    font-weight: 700;
+    color: #005a8c;
+}
+
+.date-info .slots {
+    font-size: 13px;
+    color: #27ae60;
+}
+
+.hotel-info {
+    font-size: 13px;
+    color: #666;
+    display: block;
+}
+
+.btn-block {
+    width: 100%;
+    display: block;
+}
+
+.btn-lg {
+    padding: 14px;
+    font-size: 16px;
+    border-radius: 8px;
+}
+
+.btn-primary {
+    background: #e74c3c;
+    color: #fff;
+    border: none;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-primary:hover {
+    background: #c0392b;
+}
+
+.contact-note {
+    text-align: center;
+    font-size: 13px;
+    color: #888;
+    margin-top: 15px;
+}
+
+
+/* ==========================================
+   3. RESPONSIVE (ĐIỆN THOẠI & MÁY TÍNH BẢNG)
+   ========================================== */
+@media (max-width: 992px) {
+    .detail-layout {
+        grid-template-columns: 1fr;
+    }
+    .booking-box {
+        position: static;
+    }
+}
+
 @media (max-width: 900px) {
-    .tour-layout { flex-direction: column; }
-    .tour-filters { width: 100%; }
-    .tour-card-horizontal { flex-direction: column; }
-    .tour-card-img { width: 100%; height: 250px; }
+    .tour-layout { 
+        flex-direction: column; 
+    }
+    .tour-filters { 
+        width: 100%; 
+    }
+    .tour-card-horizontal { 
+        flex-direction: column; 
+    }
+    .tour-card-img { 
+        width: 100%; 
+        height: 250px; 
+    }
 }

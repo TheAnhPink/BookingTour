@@ -1,21 +1,23 @@
+import useFetch from '../../hooks/useFetch';
+import { homeApi } from '../../api/home/homeApi';
 import './../../styles/home.css';
 
-const reviews = [
-    {
-        text: 'Just returned from the Treasures of South Africa tour, and it was the trip of a lifetime.',
-        author: 'Melanie K.',
-    },
-    {
-        text: 'This tour was awesome. Scenery is amazing. All wonderful. Put it on your bucket list!',
-        author: 'Trusted Customer',
-    },
-    {
-        text: 'The transportation, accommodations, and food were great. Highly recommended!',
-        author: 'Trusted Customer',
-    },
-];
-
 export default function ReviewsSection() {
+    // Gọi API lấy 3 đánh giá mới nhất
+    const { data: reviews, loading } = useFetch(homeApi.getLatestReviews);
+
+    // Nếu đang tải hoặc không có đánh giá nào thì ẩn đi
+    if (loading || !reviews || reviews.length === 0) {
+        return null;
+    }
+
+    // Hàm tạo số sao (★) dựa trên số điểm
+    const renderStars = (soSao) => {
+        const fullStars = '★'.repeat(soSao);
+        const emptyStars = '☆'.repeat(5 - soSao);
+        return fullStars + emptyStars;
+    };
+
     return (
         <section className="section reviews">
             <div className="container">
@@ -29,11 +31,23 @@ export default function ReviewsSection() {
                 </div>
 
                 <div className="reviews-grid">
-                    {reviews.map((r, idx) => (
-                        <div key={idx} className="review-card">
-                            <div className="review-stars">★★★★★</div>
-                            <p className="review-text">“{r.text}”</p>
-                            <p className="review-author">— {r.author}</p>
+                    {reviews.map((r, index) => (
+                        <div key={index} className="review-card">
+                            {/* Hiển thị số sao */}
+                            <div className="review-stars" style={{ color: '#f4b400', fontSize: '20px' }}>
+                                {renderStars(r.soSao)}
+                            </div>
+                            
+                            {/* Hiển thị bình luận */}
+                            <p className="review-text">"{r.binhLuan}"</p>
+                            
+                            {/* Hiển thị tên người dùng và tên tour */}
+                            <p className="review-author">
+                                — {r.tenNguoiDung} <br/>
+                                <span style={{ fontSize: '13px', color: '#888' }}>
+                                    (Tour: {r.tenTour})
+                                </span>
+                            </p>
                         </div>
                     ))}
                 </div>

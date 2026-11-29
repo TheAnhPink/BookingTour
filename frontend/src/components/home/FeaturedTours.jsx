@@ -1,12 +1,22 @@
+import { Link } from 'react-router-dom';
+import useFetch from '../../hooks/useFetch';
+import { homeApi } from '../../api/home/homeApi';
 import './../../styles/home.css';
 
-const placeholderTours = [
-    { id: 1, title: 'Treasures of South Africa', duration: '12 Days', price: 'From $3,499' },
-    { id: 2, title: 'Italian Vistas', duration: '10 Days', price: 'From $2,899' },
-    { id: 3, title: 'Northern Lights of Iceland', duration: '8 Days', price: 'From $3,199' },
-];
-
 export default function FeaturedTours() {
+    const { data: tours, loading } = useFetch(homeApi.getFeaturedTours);
+
+    // Hiển thị trạng thái đang tải
+    if (loading) {
+        return (
+            <section className="section featured">
+                <div className="container">
+                    <p style={{ textAlign: 'center', padding: '50px' }}>Đang tải tour nổi bật...</p>
+                </div>
+            </section>
+        );
+    }
+
     return (
         <section className="section featured">
             <div className="container">
@@ -15,23 +25,30 @@ export default function FeaturedTours() {
                         <h2>Featured Tours</h2>
                         <p>Hand-picked journeys that travelers like you love.</p>
                     </div>
-                    <a href="#" className="see-all">View All Tours →</a>
+                    <Link to="/find-your-tour" className="see-all">View All Tours →</Link>
                 </div>
 
                 <div className="tour-grid">
-                    {placeholderTours.map((tour) => (
-                        <div key={tour.id} className="tour-card">
+                    {tours?.map((tour) => (
+                        <div key={tour.maTour} className="tour-card">
                             <div className="tour-image">
                                 <img
-                                    src={`https://picsum.photos/seed/tour${tour.id}/600/400`}
-                                    alt={tour.title}
+                                    src={tour.hinhAnhChinh || `https://picsum.photos/seed/tour${tour.maTour}/600/400`}
+                                    alt={tour.tenTour}
                                 />
-                                <span className="tour-duration">{tour.duration}</span>
+                                <span className="tour-duration">{tour.thoiLuong}</span>
                             </div>
                             <div className="tour-body">
-                                <h3>{tour.title}</h3>
-                                <p className="tour-price">{tour.price}</p>
-                                <button className="btn btn-outline btn-sm">View Tour</button>
+                                <h3>{tour.tenTour}</h3>
+                                <p style={{ color: '#666', fontSize: '14px', marginBottom: '8px' }}>
+                                    📍 {tour.diemDen}
+                                </p>
+                                <p className="tour-price">
+                                    Từ {tour.giaNguoiLon?.toLocaleString('vi-VN')} đ
+                                </p>
+                                <Link to={`/tour/${tour.maTour}`} className="btn btn-outline btn-sm">
+                                    View Tour
+                                </Link>
                             </div>
                         </div>
                     ))}

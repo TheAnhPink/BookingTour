@@ -57,7 +57,7 @@ export default function App() {
                     <Route path="/" element={<Home />} />
                     <Route path="/find-your-tour" element={<TourList />} />
                     <Route path="/deals" element={<Deals />} />
-                    <Route path="/tour/:id" element={<TourDetail />} />
+                    <Route path="/tour/:maTour" element={<TourDetail />} />
                     <Route path="/booking/:id" element={<BookingPage />} />
                     
                     <Route path="/travel-styles/classic-tours" element={<ClassicTours />} />
