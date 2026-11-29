@@ -69,10 +69,10 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
-                        // 1. Auth công khai
+                        // Auth công khai
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // 2. Public GET (tour, loại, ks, km, đánh giá, lịch)
+                        // Public GET (tour, loại, ks, km, đánh giá, lịch)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/home/**",
                                 "/api/tour/**",
@@ -81,18 +81,18 @@ public class SecurityConfig {
                                 "/api/khuyen-mai/**",
                                 "/api/danh-gia/**",
                                 "/api/lich-khoi-hanh/**").permitAll()
-
-                        // 3. Static file (ảnh tour upload lên)
+                        .requestMatchers("/api/gio-hang/**").permitAll()
+                        // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
 
-                        // 4. Admin
+                        // Admin
                         .requestMatchers("/api/admin/**").hasRole("QUAN_TRI_VIEN")
 
-                        // 5. Customer (bao gồm cả admin được quyền)
+                        // Customer (bao gồm cả admin được quyền)
                         .requestMatchers("/api/customer/**").hasAnyRole("KHACH_HANG", "QUAN_TRI_VIEN")
 
-                        // 6. Còn lại phải đăng nhập
+                        // Còn lại phải đăng nhập
                         .anyRequest().authenticated()
                 )
                 // đăng ký cách xác thực theo hàm đã tạo phía trên

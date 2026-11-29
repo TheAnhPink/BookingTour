@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,20 +9,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useDispatch, useSelector } from 'react-redux';
 import { Picker } from '@react-native-picker/picker';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 
-import { fetchTour } from '../redux/tourSlice';
+import { getTourAPI } from '../api/tourApi';
 import TourItem from '../components/TourItem';
 import { LoaiTour } from '../types/tourTypes';
 import { getDSLoaiTourAPI } from '../api/loaiTourApi';
 
 function ListTourScreen({ navigation }: any) {
-  const dispatch = useDispatch<any>();
-  const { list, loading, tongSoTrang } = useSelector((s: any) => s.tours);
-
   const [trang, setTrang] = useState(0);
   const [tuTim, setTuTim] = useState('');
   const [giaMin, setGiaMin] = useState('');
@@ -32,6 +28,18 @@ function ListTourScreen({ navigation }: any) {
   const [maLoaiTour, setMaLoaiTour] = useState<number | null>(null);
   const [showFilter, setShowFilter] = useState(false);
 
+  // params đang dùng để gọi API, params đổi thì query tự gọi lại
+  const [params, setParams] = useState<any>({ trang: 0, size: 10 });
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['tours', params], // params giống nhau thì lấy từ cache
+    queryFn: () => getTourAPI(params),
+    placeholderData: keepPreviousData,
+  });
+
+  const list = data?.content ?? [];
+  const tongSoTrang = data?.totalPages ?? 0;
+
   const { data: dsLoaiTour } = useQuery<LoaiTour[]>({
     queryKey: ['loaiTour'],
     queryFn: getDSLoaiTourAPI,
@@ -40,40 +48,19 @@ function ListTourScreen({ navigation }: any) {
 
   const timTour = (trangMoi = 0) => {
     setTrang(trangMoi);
-    dispatch(
-      fetchTour({
-        trang: trangMoi,
-        size: 10,
-        tenTim: tuTim.trim() || null,
-        maLoaiTim: maLoaiTour,
-        giaMin: giaMin.trim() ? Number(giaMin.trim()) : null,
-        giaMax: giaMax.trim() ? Number(giaMax.trim()) : null,
-        ngayKH: ngayKH.trim() || null,
-        ngayKT: ngayKT.trim() || null,
-      })
-    );
+    setParams({
+      trang: trangMoi,
+      size: 10,
+      tenTim: tuTim.trim() || undefined,
+      maLoaiTim: maLoaiTour ?? undefined,
+      giaMin: giaMin.trim() ? Number(giaMin.trim()) : undefined,
+      giaMax: giaMax.trim() ? Number(giaMax.trim()) : undefined,
+      ngayKH: ngayKH.trim() || undefined,
+      ngayKT: ngayKT.trim() || undefined,
+    });
   };
 
-  useEffect(() => {
-    timTour(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const doiTrang = (soTrang: number) => {
-    setTrang(soTrang);
-    dispatch(
-      fetchTour({
-        trang: soTrang,
-        size: 10,
-        tenTim: tuTim.trim() || null,
-        maLoaiTim: maLoaiTour,
-        giaMin: giaMin.trim() ? Number(giaMin.trim()) : null,
-        giaMax: giaMax.trim() ? Number(giaMax.trim()) : null,
-        ngayKH: ngayKH.trim() || null,
-        ngayKT: ngayKT.trim() || null,
-      })
-    );
-  };
+  const doiTrang = (soTrang: number) => timTour(soTrang);
 
   const xoaLoc = () => {
     setTuTim('');
@@ -83,7 +70,7 @@ function ListTourScreen({ navigation }: any) {
     setNgayKT('');
     setMaLoaiTour(null);
     setTrang(0);
-    dispatch(fetchTour({ trang: 0, size: 10 }));
+    setParams({ trang: 0, size: 10 });
   };
 
   const dsNutTrang = [];
@@ -99,7 +86,7 @@ function ListTourScreen({ navigation }: any) {
     );
   }
 
-  if (loading && list.length === 0) {
+  if (isLoading) {
     return (
       <View style={styles.dangTai}>
         <ActivityIndicator size="large" color="#e91e63" />
