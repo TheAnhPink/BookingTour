@@ -2,9 +2,8 @@ package iuh.fit.backend.controller.publics;
 
 import iuh.fit.backend.dto.request.CapNhatGioHangRequest;
 import iuh.fit.backend.dto.request.GioHangRequest;
-import iuh.fit.backend.entity.GioHangItem;
+import iuh.fit.backend.dto.response.GioHangResponse;
 import iuh.fit.backend.service.GioHangService;
-import iuh.fit.backend.service.impl.GioHangServiceImpl;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -22,18 +21,18 @@ public class GioHangController {
     }
 
     @GetMapping
-    public ResponseEntity<List<GioHangItem>> getAll(HttpSession session){
+    public ResponseEntity<List<GioHangResponse>> getAll(HttpSession session){
         return ResponseEntity.ok(gioHangService.getGioHang(session));
     }
     @PostMapping
-    public ResponseEntity<List<GioHangItem>> themTourVaoGio(@Valid @RequestBody GioHangRequest gioHangRequest, HttpSession session){
+    public ResponseEntity<List<GioHangResponse>> themTourVaoGio(@Valid @RequestBody GioHangRequest gioHangRequest, HttpSession session){
         return ResponseEntity.ok(
                 gioHangService.themGioHang(gioHangRequest.getMaTour(), gioHangRequest.getSoLuong(),session)
         );
     }
 
     @PutMapping("/{maTour}")
-    public ResponseEntity<List<GioHangItem>> capNhatSoLuong(
+    public ResponseEntity<List<GioHangResponse>> capNhatSoLuong(
             @PathVariable Long maTour,
             @Valid @RequestBody CapNhatGioHangRequest request,
             HttpSession session
@@ -47,7 +46,7 @@ public class GioHangController {
         );
     }
     @DeleteMapping("/{maTour}")
-    public ResponseEntity<List<GioHangItem>> xoaTour(
+    public ResponseEntity<List<GioHangResponse>> xoaTour(
             @PathVariable Long maTour,
             HttpSession session
     ) {

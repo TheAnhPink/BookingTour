@@ -1,17 +1,19 @@
 package iuh.fit.backend.service.impl;
 
-import iuh.fit.backend.entity.GioHangItem;
+import iuh.fit.backend.dto.response.GioHangResponse;
+import iuh.fit.backend.dto.response.TourDTO;
+import iuh.fit.backend.entity.Tour;
 import iuh.fit.backend.repository.TourRepository;
 import iuh.fit.backend.service.GioHangService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.parameters.P;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class GioHangServiceImpl implements GioHangService {
@@ -23,30 +25,30 @@ public class GioHangServiceImpl implements GioHangService {
     }
 
     @Override
-    public List<GioHangItem> getGioHang(HttpSession session) {
-        List<GioHangItem> gioHang= (List<GioHangItem>) session.getAttribute(GIO_HANG);
+    public List<GioHangResponse> getGioHang(HttpSession session) {
+        List<GioHangResponse> gioHang= (List<GioHangResponse>) session.getAttribute(GIO_HANG);
         if(gioHang==null){
-            session.setAttribute(GIO_HANG,new ArrayList<>());
+            gioHang=new ArrayList<>();
+            session.setAttribute(GIO_HANG,gioHang);
         }
         return gioHang;
     }
 
     @Override
-    public List<GioHangItem> themGioHang(Long maTour, int soLuong, HttpSession session) {
+    public List<GioHangResponse> themGioHang(Long maTour, int soLuong, HttpSession session) {
         if(soLuong<=0){
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Số lượng phải lớn hơn 0"
             );
         }
-        if (!tourRepository.existsById(maTour)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Không tìm thấy tour"
-            );
-        }
-        List<GioHangItem> gioHang= getGioHang(session);
-        for (GioHangItem it: gioHang){
+        Tour tour = tourRepository.findById(maTour)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Không tìm thấy tour"
+                ));
+        List<GioHangResponse> gioHang= getGioHang(session);
+        for (GioHangResponse it: gioHang){
             if(Objects.equals(it.getMaTour(), maTour)){
                 int slMoi= it.getSoLuong()+soLuong;
                 it.setSoLuong(slMoi);
@@ -54,13 +56,14 @@ public class GioHangServiceImpl implements GioHangService {
                 return gioHang;
             }
         }
-        gioHang.add(new GioHangItem(maTour,soLuong));
+
+        gioHang.add(new GioHangResponse(tour.getMaTour(),tour.getTenTour(),tour.getGiaNguoiLon(),tour.getHinhAnhChinh(),soLuong));
         session.setAttribute(GIO_HANG,gioHang);
         return gioHang;
     }
 
     @Override
-    public List<GioHangItem> capNhatSoLuong(Long maTour, int soLuong, HttpSession session) {
+    public List<GioHangResponse> capNhatSoLuong(Long maTour, int soLuong, HttpSession session) {
         if (soLuong < 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -70,9 +73,9 @@ public class GioHangServiceImpl implements GioHangService {
         if(soLuong==0){
             return xoaTour(maTour,session);
         }
-        List<GioHangItem> gioHang = getGioHang(session);
+        List<GioHangResponse> gioHang = getGioHang(session);
 
-        for (GioHangItem item : gioHang) {
+        for (GioHangResponse item : gioHang) {
 
             if (Objects.equals(item.getMaTour(), maTour)) {
                 item.setSoLuong(soLuong);
@@ -90,8 +93,8 @@ public class GioHangServiceImpl implements GioHangService {
     }
 
     @Override
-    public List<GioHangItem> xoaTour(Long maTour, HttpSession session) {
-        List<GioHangItem> gioHang= getGioHang(session);
+    public List<GioHangResponse> xoaTour(Long maTour, HttpSession session) {
+        List<GioHangResponse> gioHang= getGioHang(session);
         boolean daXoa=gioHang.removeIf(it-> Objects.equals(it.getMaTour(), maTour));
         if (!daXoa) {
             throw new ResponseStatusException(

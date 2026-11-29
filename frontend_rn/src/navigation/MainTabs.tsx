@@ -1,9 +1,11 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import React from 'react'
+import { View } from 'react-native'
 import { TabParamList } from '../../App'
 import HomeScreen from '../screens/HomeScreen'
 import ListTourScreen from '../screens/ListTourScreen'
 import { Ionicons } from '@expo/vector-icons'
+import CartButton from '../components/CartButton'
 
 const Tab = createBottomTabNavigator<TabParamList>()
 
@@ -11,7 +13,15 @@ function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        headerShown: false,
+        headerShown: true,
+        headerStyle: { backgroundColor: '#fff' },
+        headerTitleStyle: { fontWeight: '800', color: '#ad1457', fontSize: 17 },
+        headerTintColor: '#c2185b',
+        headerRight: () => (
+          <View style={{ marginRight: 14 }}>
+            <CartButton />
+          </View>
+        ),
         tabBarIcon: ({ focused, color, size }) => {
           if (route.name === 'Home') {
             return <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
@@ -38,8 +48,8 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name='Home' component={HomeScreen} options={{ tabBarLabel: 'Trang chủ' }} />
-      <Tab.Screen name='List' component={ListTourScreen} options={{ tabBarLabel: 'Danh sách tour' }} />
+      <Tab.Screen name='Home' component={HomeScreen} options={{ tabBarLabel: 'Trang chủ', headerTitle: 'Trang chủ' }} />
+      <Tab.Screen name='List' component={ListTourScreen} options={{ tabBarLabel: 'Danh sách tour', headerTitle: 'Danh sách tour' }} />
     </Tab.Navigator>
   )
 }

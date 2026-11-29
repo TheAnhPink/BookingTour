@@ -76,13 +76,13 @@ function ListTourScreen({ navigation }: any) {
   };
 
   useEffect(() => {
-    // gõ xong rồi dừng 5 giây thì tự tìm
     const thoiGian = setTimeout(() => {
       timTour(0);
     }, 5000);
-    // đang gõ tiếp thì hủy hẹn giờ cũ, hẹn lại từ đầu
+
     return () => clearTimeout(thoiGian);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // khi còn đang gõ, từ tìm thay đổi thì useEffect tự chạy lại return cái cũ, 
+    // và chạy lại effect mới
   }, [tuTim]);
 
   const dsNutTrang = [];
@@ -109,7 +109,7 @@ function ListTourScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
-      {/* Search bar */}
+      {/* Thanh tim kiém */}
       <View style={styles.searchRow}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={18} color="#f48fb1" style={{ marginRight: 6 }} />
@@ -128,6 +128,7 @@ function ListTourScreen({ navigation }: any) {
             </TouchableOpacity>
           )}
         </View>
+        // nút mở tìm sâu
         <TouchableOpacity
           style={[styles.filterBtn, showFilter && styles.filterBtnActive]}
           onPress={() => setShowFilter(v => !v)}
@@ -136,7 +137,7 @@ function ListTourScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {/* Expandable filter panel */}
+      {/* tìm chuyên sâu */}
       {showFilter && (
         <View style={styles.filterPanel}>
           {/* Loại tour */}
