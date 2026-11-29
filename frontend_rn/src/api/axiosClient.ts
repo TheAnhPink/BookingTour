@@ -1,7 +1,8 @@
 import axios from "axios";
-
+const duongDan="http://192.168.220.1:8080/api"
 const axiosClient= axios.create({
-    baseURL:"http://localhost:8080/api",
+    
+    baseURL:duongDan||"http://localhost:8080/api",
     headers: {
         "Content-Type":'application/json'
     }

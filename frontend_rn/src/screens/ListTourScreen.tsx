@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -28,17 +28,19 @@ function ListTourScreen({ navigation }: any) {
   const [maLoaiTour, setMaLoaiTour] = useState<number | null>(null);
   const [showFilter, setShowFilter] = useState(false);
 
-  // params đang dùng để gọi API, params đổi thì query tự gọi lại
-  const [params, setParams] = useState<any>({ trang: 0, size: 10 });
+  // thamSo là bộ lọc đang dùng để gọi API, thamSo đổi thì useQuery tự gọi lại
+  const [thamSo, setThamSo] = useState<any>({ trang: 0, size: 10 });
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['tours', params], // params giống nhau thì lấy từ cache
-    queryFn: () => getTourAPI(params),
-    placeholderData: keepPreviousData,
+  const { data: duLieu, isLoading: dangTaiTour } = useQuery({
+    queryKey: ['tour', thamSo], // thamSo giống nhau thì lấy từ cache
+    queryFn: () => getTourAPI(thamSo),
+    // khi chuyển trang, trong lúc load thì nó giữ dữ liệu cũ để hiển thị, 
+    // khi có dữ liệu mới rồi thì đổi qua dl mới
+    placeholderData: keepPreviousData, 
   });
 
-  const list = data?.content ?? [];
-  const tongSoTrang = data?.totalPages ?? 0;
+  const dsTour = duLieu?.content ?? [];
+  const tongSoTrang = duLieu?.totalPages ?? 0;
 
   const { data: dsLoaiTour } = useQuery<LoaiTour[]>({
     queryKey: ['loaiTour'],
@@ -48,7 +50,7 @@ function ListTourScreen({ navigation }: any) {
 
   const timTour = (trangMoi = 0) => {
     setTrang(trangMoi);
-    setParams({
+    setThamSo({
       trang: trangMoi,
       size: 10,
       tenTim: tuTim.trim() || undefined,
@@ -70,8 +72,18 @@ function ListTourScreen({ navigation }: any) {
     setNgayKT('');
     setMaLoaiTour(null);
     setTrang(0);
-    setParams({ trang: 0, size: 10 });
+    setThamSo({ trang: 0, size: 10 });
   };
+
+  useEffect(() => {
+    // gõ xong rồi dừng 5 giây thì tự tìm
+    const thoiGian = setTimeout(() => {
+      timTour(0);
+    }, 5000);
+    // đang gõ tiếp thì hủy hẹn giờ cũ, hẹn lại từ đầu
+    return () => clearTimeout(thoiGian);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tuTim]);
 
   const dsNutTrang = [];
   for (let i = 0; i < tongSoTrang; i++) {
@@ -86,7 +98,7 @@ function ListTourScreen({ navigation }: any) {
     );
   }
 
-  if (isLoading) {
+  if (dangTaiTour) {
     return (
       <View style={styles.dangTai}>
         <ActivityIndicator size="large" color="#e91e63" />
@@ -206,14 +218,14 @@ function ListTourScreen({ navigation }: any) {
       )}
 
       {/* Danh sách tour */}
-      {list.length === 0 ? (
+      {dsTour.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="search-outline" size={56} color="#f48fb1" />
           <Text style={styles.khongCo}>Không tìm thấy tour nào!</Text>
         </View>
       ) : (
         <FlatList
-          data={list}
+          data={dsTour}
           renderItem={({ item }) => (
             <TourItem
               tour={item}
@@ -228,7 +240,7 @@ function ListTourScreen({ navigation }: any) {
           ListHeaderComponent={
             <View style={styles.listHeader}>
               <Ionicons name="map-outline" size={18} color="#c2185b" />
-              <Text style={styles.tieuDe}>Danh sách tour ({list.length})</Text>
+              <Text style={styles.tieuDe}>Danh sách tour ({dsTour.length})</Text>
             </View>
           }
           ListFooterComponent={
