@@ -1,7 +1,7 @@
 package iuh.fit.backend.dto.request;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +12,15 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CapNhatGioHangRequest {
-    @NotNull
-    private Integer soLuong;
+    @NotNull(message = "Số lượng người lớn không được để trống")
+    @Min(value = 0, message = "Số lượng người lớn không được âm")
+    private Integer soLuongNguoiLon;
+
+    @NotNull(message = "Số lượng trẻ em không được để trống")
+    @Min(value = 0, message = "Số lượng trẻ em không được âm")
+    private Integer soLuongTreEm;
+
+    @NotNull(message = "Số lượng em bé không được để trống")
+    @Min(value = 0, message = "Số lượng em bé không được âm")
+    private Integer soLuongEmBe;
 }

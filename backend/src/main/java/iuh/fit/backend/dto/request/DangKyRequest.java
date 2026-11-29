@@ -17,7 +17,7 @@ public class DangKyRequest {
     private String email;
 
     @NotBlank(message = "Mật khẩu không được để trống")
-    @Size(min = 6, max = 100, message = "Mật khẩu 6-100 ký tự")
+    @Size(min = 8, max = 100, message = "Mật khẩu 8-100 ký tự")
     private String matKhau;
 
     @NotBlank(message = "Số điện thoại không được để trống")

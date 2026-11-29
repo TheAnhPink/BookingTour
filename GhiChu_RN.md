@@ -18,6 +18,8 @@ npm install @react-native-picker/picker --save
 
 npx expo install @expo/vector-icons
 
+npm install @react-native-async-storage/async-storage
+
 
 
 * **createAsyncThunk**

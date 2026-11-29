@@ -128,7 +128,7 @@ function ListTourScreen({ navigation }: any) {
             </TouchableOpacity>
           )}
         </View>
-        // nút mở tìm sâu
+        {/* nút mở tìm sâu */}
         <TouchableOpacity
           style={[styles.filterBtn, showFilter && styles.filterBtnActive]}
           onPress={() => setShowFilter(v => !v)}
