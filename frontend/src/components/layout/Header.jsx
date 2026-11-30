@@ -458,9 +458,7 @@ export default function Header() {
                 Log In / Sign Up
               </button>
             )}
-            <div className="language-selector">
-              <span>🇺🇸</span> US <span>›</span>
-            </div>
+            
           </div>
         </div>
       </div>

@@ -1,11 +1,110 @@
 /* 1. TRANG DANH SÁCH TOUR (TOUR LIST) */
 
-/* Banner tiêu đề */
-.tour-page-banner {
-    background: #005a8c;
-    color: #fff;
-    padding: 60px 0;
-    text-align: center;
+
+.fyt-page-shell {
+    min-height: 80vh;
+    background: linear-gradient(180deg, #f3f9fc 0%, #f8fafc 45%, #ffffff 100%);
+    padding-bottom: 64px;
+}
+
+.fyt-soft-banner {
+    position: relative;
+    min-height: 290px;
+    background-size: cover;
+    background-position: center;
+    transition: background-image 0.5s ease;
+    display: flex;
+    align-items: center;
+}
+
+.fyt-soft-banner-scrim {
+    width: 100%;
+    min-height: 290px;
+    display: flex;
+    align-items: center;
+    padding: 52px 0;
+    background: linear-gradient(
+        115deg,
+        rgba(241, 248, 252, 0.9) 0%,
+        rgba(232, 245, 242, 0.84) 55%,
+        rgba(16, 44, 64, 0.36) 100%
+    );
+    backdrop-filter: blur(2px);
+}
+
+.fyt-soft-banner-inner {
+    max-width: 760px;
+}
+
+.fyt-soft-pill {
+    display: inline-block;
+    background: rgba(20, 128, 74, 0.12);
+    color: #0f663b;
+    border: 1px solid rgba(20, 128, 74, 0.25);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+}
+
+.fyt-soft-banner h1 {
+    margin: 0 0 10px;
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #102c40;
+}
+
+.fyt-soft-banner p {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: #334155;
+}
+
+.fyt-layout-spaced {
+    padding-top: 32px;
+}
+
+.fyt-filter-card {
+    background: #ffffff;
+    border: 1px solid #e2eef5;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(16, 44, 64, 0.04);
+}
+
+.fyt-toolbar-soft {
+    background: #ffffff;
+    border: 1px solid #e2eef5;
+    border-radius: 12px;
+    padding: 12px 18px;
+}
+
+.fyt-card-soft {
+    border-radius: 16px;
+    border: 1px solid #e5eef5;
+    background: #ffffff;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.fyt-card-soft:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgba(0, 90, 140, 0.1);
+}
+
+@media (max-width: 640px) {
+    .fyt-soft-banner {
+        min-height: 240px;
+    }
+    .fyt-soft-banner-scrim {
+        min-height: 240px;
+        padding: 38px 0;
+    }
+    .fyt-soft-banner h1 {
+        font-size: 28px;
+    }
 }
 
 .tour-page-banner h1 {

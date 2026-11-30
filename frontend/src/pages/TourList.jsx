@@ -3,6 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { tourApi } from '../api/tour/tourApi';
 import '../styles/tour.css';
 
+const SOFT_BANNER_IMAGES = [
+  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1800&q=80',
+  'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1800&q=80',
+];
+
 function extractDaysFromTour(tour) {
   if (typeof tour?.soNgay === 'number' && !Number.isNaN(tour.soNgay)) {
     return tour.soNgay;
@@ -35,10 +42,23 @@ export default function TourList() {
   const [totalElements, setTotalElements] = useState(0);
   const [sortBy, setSortBy] = useState('recommended');
   const [loading, setLoading] = useState(true);
+  const [bannerImage, setBannerImage] = useState(SOFT_BANNER_IMAGES[0]);
 
   const pageSize = 9;
 
-  // Lấy toàn bộ / mẫu tour để sinh facet bộ lọc đúng theo dữ liệu DB
+  // Chọn ngẫu nhiên ảnh nền nhẹ cho banner mỗi khi đổi trang/bộ lọc
+  useEffect(() => {
+    const candidates = [
+      ...allToursForFacets.map((t) => t.hinhAnhChinh).filter(Boolean),
+      ...SOFT_BANNER_IMAGES,
+    ];
+    if (candidates.length > 0) {
+      const randomIndex = Math.floor(Math.random() * candidates.length);
+      setBannerImage(candidates[randomIndex]);
+    }
+  }, [allToursForFacets, currentPage, effectiveSearchText, styleParam]);
+
+  // Lấy mẫu tour để sinh facet bộ lọc theo dữ liệu DB
   useEffect(() => {
     tourApi
       .getTours({ trang: 0, size: 200 })
@@ -90,7 +110,6 @@ export default function TourList() {
       });
   }, [currentPage, effectiveSearchText, giaMinParam, giaMaxParam]);
 
-  // Tổng hợp danh sách Điểm đến & Loại tour thật từ dữ liệu DB
   const destinationFacets = useMemo(() => {
     const counts = new Map();
     allToursForFacets.forEach((t) => {
@@ -127,9 +146,9 @@ export default function TourList() {
       else over10 += 1;
     });
     return [
-      { key: 'under7', label: 'Under 7 Days', count: under7 },
-      { key: '7-10', label: '7 - 10 Days', count: mid7To10 },
-      { key: 'over10', label: 'Over 10 Days', count: over10 },
+      { key: 'under7', label: 'Dưới 7 ngày', count: under7 },
+      { key: '7-10', label: '7 – 10 ngày', count: mid7To10 },
+      { key: 'over10', label: 'Trên 10 ngày', count: over10 },
     ].filter((item) => item.count > 0);
   }, [allToursForFacets]);
 
@@ -279,35 +298,44 @@ export default function TourList() {
   };
 
   return (
-    <div className="tour-page-wrapper">
-      <div className="tour-page-banner">
-        <div className="container">
-          <h1>
-            {effectiveSearchText ? `Tours: ${effectiveSearchText}` : 'Find Your Tour'}
-          </h1>
-          <p>Explore our expertly crafted tours around the world.</p>
+    <div className="fyt-page-shell">
+      {/* BANNER ĐẦU TRANG VỚI HÌNH ẢNH NGẪU NHIÊN & MÀU NHẸ */}
+      <section
+        className="fyt-soft-banner"
+        style={{ backgroundImage: `url(${bannerImage})` }}
+        aria-label="Khám phá danh sách tour"
+      >
+        <div className="fyt-soft-banner-scrim">
+          <div className="container fyt-soft-banner-inner">
+            <h1>
+              {effectiveSearchText ? `Tour theo: ${effectiveSearchText}` : 'Tìm Hành Trình Của Bạn'}
+            </h1>
+            <p>
+              Lựa chọn nhẹ nhàng giữa những hành trình giàu cảm hứng, lịch trình rõ ràng và điểm đến đáng nhớ.
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="container tour-layout">
-        {/* CỘT TRÁI: FILTER BY DỰA TRÊN DỮ LIỆU DB */}
-        <aside className="tour-filters">
+      <div className="container tour-layout fyt-layout-spaced">
+        {/* CỘT TRÁI: BỘ LỌC */}
+        <aside className="tour-filters fyt-filter-card">
           <div className="filter-header-row">
-            <h3>Filter By</h3>
+            <h3>Lọc Hành Trình</h3>
             {hasActiveFilters && (
               <button
                 type="button"
                 className="filter-clear-btn"
                 onClick={handleClearFilters}
               >
-                Reset
+                Đặt lại
               </button>
             )}
           </div>
 
           {destinationFacets.length > 0 && (
             <div className="filter-group">
-              <h4>Destination</h4>
+              <h4>Điểm đến</h4>
               <div className="filter-options-scroll">
                 {destinationFacets.map((item) => {
                   const checked =
@@ -337,7 +365,7 @@ export default function TourList() {
 
           {styleFacets.length > 0 && (
             <div className="filter-group">
-              <h4>Tour Style</h4>
+              <h4>Phong cách tour</h4>
               {styleFacets.map((item) => {
                 const checked =
                   styleParam.toLowerCase() === item.value.toLowerCase();
@@ -364,7 +392,7 @@ export default function TourList() {
           )}
 
           <div className="filter-group">
-            <h4>Price</h4>
+            <h4>Mức giá</h4>
             <label className={`filter-option ${!giaMinParam && !giaMaxParam ? 'is-selected' : ''}`}>
               <span className="filter-option-left">
                 <input
@@ -373,7 +401,7 @@ export default function TourList() {
                   checked={!giaMinParam && !giaMaxParam}
                   onChange={() => handlePriceChange('all')}
                 />
-                <span>All Prices</span>
+                <span>Tất cả mức giá</span>
               </span>
             </label>
             <label className={`filter-option ${giaMaxParam === '75000000' ? 'is-selected' : ''}`}>
@@ -384,7 +412,7 @@ export default function TourList() {
                   checked={giaMaxParam === '75000000'}
                   onChange={() => handlePriceChange('under3000')}
                 />
-                <span>Under 75.000.000 đ</span>
+                <span>Dưới 75.000.000 đ</span>
               </span>
             </label>
             <label className={`filter-option ${giaMinParam === '75000000' ? 'is-selected' : ''}`}>
@@ -395,14 +423,14 @@ export default function TourList() {
                   checked={giaMinParam === '75000000'}
                   onChange={() => handlePriceChange('over3000')}
                 />
-                <span>From 75.000.000 đ</span>
+                <span>Từ 75.000.000 đ</span>
               </span>
             </label>
           </div>
 
           {durationFacets.length > 0 && (
             <div className="filter-group">
-              <h4>Duration</h4>
+              <h4>Thời lượng</h4>
               {durationFacets.map((item) => {
                 const checked = durationParam === item.key;
                 return (
@@ -428,12 +456,12 @@ export default function TourList() {
           )}
         </aside>
 
-        {/* CỘT PHẢI: DANH SÁCH TOUR 3 CỘT + PHÂN TRANG COLLETTE */}
+        {/* CỘT PHẢI: DANH SÁCH TOUR */}
         <div className="tour-results">
-          <div className="tour-toolbar">
+          <div className="tour-toolbar fyt-toolbar-soft">
             <span>
-              Hiển thị <strong>{filteredAndSortedTours.length}</strong> /{' '}
-              <strong>{displayTotal}</strong> tours
+              Đang hiển thị <strong>{filteredAndSortedTours.length}</strong> /{' '}
+              <strong>{displayTotal}</strong> hành trình
             </span>
             <div className="sort-box">
               <label htmlFor="tourSortSelect">Sắp xếp: </label>
@@ -443,24 +471,25 @@ export default function TourList() {
                 onChange={(e) => setSortBy(e.target.value)}
               >
                 <option value="recommended">Đề xuất</option>
-                <option value="priceAsc">Giá (Thấp đến Cao)</option>
-                <option value="priceDesc">Giá (Cao đến Thấp)</option>
+                <option value="priceAsc">Giá: Thấp đến Cao</option>
+                <option value="priceDesc">Giá: Cao đến Thấp</option>
               </select>
             </div>
           </div>
 
           {loading ? (
-            <div className="loading-state">Đang tải dữ liệu...</div>
+            <div className="loading-state">Đang tải danh sách hành trình...</div>
           ) : filteredAndSortedTours.length === 0 ? (
-            <div className="loading-state">Không tìm thấy tour nào.</div>
+            <div className="loading-state">Chưa tìm thấy tour phù hợp với bộ lọc hiện tại.</div>
           ) : (
             <div className="collette-tour-grid">
               {filteredAndSortedTours.map((tour) => (
-                <article key={tour.maTour} className="collette-tour-card">
+                <article key={tour.maTour} className="collette-tour-card fyt-card-soft">
                   <Link to={`/tour/${tour.maTour}`} className="collette-tour-media">
                     <img
                       src={tour.hinhAnhChinh || 'https://picsum.photos/600/400'}
                       alt={tour.tenTour}
+                      loading="lazy"
                     />
                     {tour.tenLoaiTour && (
                       <span className="collette-tour-tag">{tour.tenLoaiTour}</span>
@@ -468,7 +497,7 @@ export default function TourList() {
                   </Link>
 
                   <div className="collette-tour-body">
-                    <div className="collette-tour-dest">{tour.diemDen}</div>
+                    <div className="collette-tour-dest">📍 {tour.diemDen}</div>
                     <h3 className="collette-tour-name">
                       <Link to={`/tour/${tour.maTour}`}>{tour.tenTour}</Link>
                     </h3>
@@ -496,21 +525,21 @@ export default function TourList() {
             </div>
           )}
 
-          {/* PHÂN TRANG GIỐNG ẢNH MẪU */}
+          {/* PHÂN TRANG */}
           {!loading && displayTotal > 0 && (
             <div className="collette-pagination-wrap">
               <div className="collette-showing-text">
-                Showing {rangeStart}-{rangeEnd} of {displayTotal} tours
+                Hiển thị {rangeStart}–{rangeEnd} trên {displayTotal} tour
               </div>
 
               {totalPages > 1 && (
-                <nav className="collette-pagination-nav" aria-label="Pagination">
+                <nav className="collette-pagination-nav" aria-label="Phân trang">
                   <button
                     type="button"
                     className="collette-page-arrow"
                     disabled={currentPage === 0}
                     onClick={() => handlePageChange(currentPage - 1)}
-                    aria-label="Previous page"
+                    aria-label="Trang trước"
                   >
                     ‹
                   </button>
@@ -522,7 +551,7 @@ export default function TourList() {
                     className="collette-page-arrow"
                     disabled={currentPage >= totalPages - 1}
                     onClick={() => handlePageChange(currentPage + 1)}
-                    aria-label="Next page"
+                    aria-label="Trang sau"
                   >
                     ›
                   </button>
