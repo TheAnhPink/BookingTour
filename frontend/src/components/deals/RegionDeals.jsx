@@ -2,8 +2,19 @@ import { useCallback } from 'react';
 import { dealApi } from '../../api/deals/dealApi';
 import useFetch from '../../hooks/useFetch';
 
+function getDealCategory(deal) {
+    if (deal.loaiGiamGia === 'PHAN_TRAM') {
+        return { name: 'Giảm theo %', icon: '🏷️' };
+    }
+
+    const amount = Number(deal.giaTriGiam) || 0;
+    if (amount <= 300000) {
+        return { name: 'Giảm tiền mặt (≤ 300K)' };
+    }
+    return { name: 'Giảm tiền mặt (> 300K)' };
+}
+
 export default function RegionDeals() {
-    // Gọi API lấy danh sách khuyến mãi (giống hệt CurrentDeals)
     const fetchDeals = useCallback(() => dealApi.getActiveDeals(), []);
     const { data: deals, loading } = useFetch(fetchDeals);
 
@@ -11,10 +22,10 @@ export default function RegionDeals() {
     if (!deals || deals.length === 0) return null;
 
     const regionsMap = {};
-    deals.forEach(deal => {
-        const regionName = deal.loaiGiamGia === 'PHAN_TRAM' ? 'Giảm theo %' : 'Giảm tiền mặt';
+    deals.forEach((deal) => {
+        const { name: regionName, icon } = getDealCategory(deal);
         if (!regionsMap[regionName]) {
-            regionsMap[regionName] = { name: regionName, count: 0, icon: '🌍' };
+            regionsMap[regionName] = { name: regionName, count: 0, icon };
         }
         regionsMap[regionName].count += 1;
     });
@@ -29,8 +40,8 @@ export default function RegionDeals() {
                     <p>With over 170 tours to choose from across all 7 continents, there’s a tour — and a deal — for every type of traveler.</p>
                 </div>
                 <div className="region-grid">
-                    {regions.map((region, index) => (
-                        <div key={index} className="region-card">
+                    {regions.map((region) => (
+                        <div key={region.name} className="region-card">
                             <span className="region-icon">{region.icon}</span>
                             <h4>{region.name}</h4>
                             <p>{region.count} Deals</p>
