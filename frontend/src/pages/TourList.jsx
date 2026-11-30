@@ -1,283 +1,340 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { tourApi } from '../api/tour/tourApi';
 import '../styles/tour.css';
 
 export default function TourList() {
-    const [searchParams, setSearchParams] = useSearchParams();
-    
-    // Lấy các tham số lọc từ URL (nếu có)
-    const currentPage = parseInt(searchParams.get('trang') || '0', 10);
-    const tenTimParam = searchParams.get('tenTim') || '';
-    const giaMinParam = searchParams.get('giaMin') || '';
-    const giaMaxParam = searchParams.get('giaMax') || '';
-    
-    // State chứa dữ liệu từ API
-    const [tours, setTours] = useState([]);
-    const [totalPages, setTotalPages] = useState(0);
-    const [loading, setLoading] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
 
-    // Gọi API mỗi khi currentPage hoặc các bộ lọc thay đổi
-    useEffect(() => {
-        setLoading(true);
-        tourApi.getTours({ 
-            tenTim: tenTimParam || null,
-            giaMin: giaMinParam || null,
-            giaMax: giaMaxParam || null,
-            trang: currentPage, 
-            size: 8 
-        })
-            .then(res => {
-                setTours(res.data.content || []);
-                setTotalPages(res.data.totalPages || 0);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Lỗi lấy danh sách tour:", err);
-                setLoading(false);
-            });
-    }, [currentPage, tenTimParam, giaMinParam, giaMaxParam]);
+  const currentPage = parseInt(searchParams.get('trang') || '0', 10);
+  const destinationParam = searchParams.get('destination') || '';
+  const tenTimParam = searchParams.get('tenTim') || '';
+  const giaMinParam = searchParams.get('giaMin') || '';
+  const giaMaxParam = searchParams.get('giaMax') || '';
 
-    // Hàm chuyển trang
-    const handlePageChange = (pageIndex) => {
-        const newParams = new URLSearchParams(searchParams);
-        newParams.set('trang', pageIndex);
-        setSearchParams(newParams);
-        window.scrollTo(0, 0); // Cuộn lên đầu trang
-    };
+  const effectiveSearchText = useMemo(() => {
+    if (destinationParam && destinationParam !== 'new' && destinationParam !== 'all') {
+      return destinationParam;
+    }
+    return tenTimParam;
+  }, [destinationParam, tenTimParam]);
 
-    // ===== HÀM XỬ LÝ SỰ KIỆN BỘ LỌC =====
-    const handleFilterChange = (key, value, isChecked) => {
-        const newParams = new URLSearchParams(searchParams);
-        
-        if (isChecked) {
-            newParams.set(key, value);
-        } else {
-            newParams.delete(key);
-        }
-        
-        // Nếu chọn giá, xóa các khoảng giá cũ để tránh xung đột
-        if (key === 'priceType') {
-            newParams.delete('giaMin');
-            newParams.delete('giaMax');
-            if (value === 'under3000') newParams.set('giaMax', '75000000'); // 3000 USD ~ 75tr
-            if (value === 'over3000') newParams.set('giaMin', '75000000');
-        }
+  const [tours, setTours] = useState([]);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const [sortBy, setSortBy] = useState('recommended');
+  const [loading, setLoading] = useState(true);
 
-        newParams.set('trang', '0'); // Reset về trang đầu tiên khi lọc
-        setSearchParams(newParams);
-    };
+  const pageSize = 9;
 
-    // ===== LOGIC PHÂN TRANG THÔNG MINH =====
-    const renderPagination = () => {
-        if (totalPages <= 1) return null;
+  useEffect(() => {
+    setLoading(true);
+    tourApi
+      .getTours({
+        tenTim: effectiveSearchText || null,
+        giaMin: giaMinParam || null,
+        giaMax: giaMaxParam || null,
+        trang: currentPage,
+        size: pageSize,
+      })
+      .then((res) => {
+        const data = res?.data || {};
+        const content = Array.isArray(data.content)
+          ? data.content
+          : Array.isArray(data)
+          ? data
+          : [];
+        setTours(content);
+        setTotalPages(typeof data.totalPages === 'number' ? data.totalPages : 1);
+        setTotalElements(
+          typeof data.totalElements === 'number' ? data.totalElements : content.length
+        );
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('Lỗi lấy danh sách tour:', err);
+        setTours([]);
+        setTotalPages(0);
+        setTotalElements(0);
+        setLoading(false);
+      });
+  }, [currentPage, effectiveSearchText, giaMinParam, giaMaxParam]);
 
-        const pages = [];
-        const delta = 1;
+  const sortedTours = useMemo(() => {
+    const list = [...tours];
+    if (sortBy === 'priceAsc') {
+      return list.sort((a, b) => (a.giaNguoiLon ?? 0) - (b.giaNguoiLon ?? 0));
+    }
+    if (sortBy === 'priceDesc') {
+      return list.sort((a, b) => (b.giaNguoiLon ?? 0) - (a.giaNguoiLon ?? 0));
+    }
+    return list;
+  }, [tours, sortBy]);
 
-        pages.push(0);
+  const handlePageChange = (pageIndex) => {
+    if (pageIndex < 0 || pageIndex >= totalPages) return;
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('trang', String(pageIndex));
+    setSearchParams(newParams);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-        if (currentPage - delta > 1) {
-            pages.push('...');
-        }
+  const handleFilterChange = (key, value, isChecked) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.delete('destination');
 
-        const start = Math.max(1, currentPage - delta);
-        const end = Math.min(totalPages - 2, currentPage + delta);
-        for (let i = start; i <= end; i++) {
-            pages.push(i);
-        }
+    if (key === 'tenTim') {
+      if (isChecked) {
+        newParams.set('tenTim', value);
+      } else {
+        newParams.delete('tenTim');
+      }
+    }
 
-        if (currentPage + delta < totalPages - 2) {
-            pages.push('...');
-        }
+    if (key === 'priceType') {
+      newParams.delete('giaMin');
+      newParams.delete('giaMax');
+      if (value === 'under3000') newParams.set('giaMax', '75000000');
+      if (value === 'over3000') newParams.set('giaMin', '75000000');
+    }
 
-        if (totalPages > 1) {
-            pages.push(totalPages - 1);
-        }
+    newParams.set('trang', '0');
+    setSearchParams(newParams);
+  };
 
-        return pages.map((page, index) => {
-            if (page === '...') {
-                return <span key={`ellipsis-${index}`} className="page-ellipsis">...</span>;
-            }
-            return (
-                <button
-                    key={page}
-                    className={`page-btn ${currentPage === page ? 'active' : ''}`}
-                    onClick={() => handlePageChange(page)}
-                >
-                    {page + 1}
-                </button>
-            );
-        });
-    };
+  const rangeStart = totalElements === 0 ? 0 : currentPage * pageSize + 1;
+  const rangeEnd =
+    totalElements === 0
+      ? 0
+      : Math.min(totalElements, currentPage * pageSize + sortedTours.length);
 
-    return (
-        <div className="tour-page-wrapper">
-            {/* Banner tiêu đề nhỏ */}
-            <div className="tour-page-banner">
-                <div className="container">
-                    <h1>Find Your Tour</h1>
-                    <p>Explore our expertly crafted tours around the world.</p>
-                </div>
-            </div>
+  const renderPaginationButtons = () => {
+    if (totalPages <= 1) return null;
 
-            <div className="container tour-layout">
-                {/* CỘT TRÁI: BỘ LỌC (FILTERS) - Giữ nguyên UI */}
-                <aside className="tour-filters">
-                    <h3>Filter By</h3>
-                    
-                    <div className="filter-group">
-                        <h4>Destination</h4>
-                        <label>
-                            <input 
-                                type="checkbox" 
-                                checked={tenTimParam === 'Europe'}
-                                onChange={(e) => handleFilterChange('tenTim', 'Europe', e.target.checked)}
-                            /> Europe
-                        </label>
-                        <label>
-                            <input 
-                                type="checkbox" 
-                                checked={tenTimParam === 'North America'}
-                                onChange={(e) => handleFilterChange('tenTim', 'North America', e.target.checked)}
-                            /> North America
-                        </label>
-                        <label>
-                            <input 
-                                type="checkbox" 
-                                checked={tenTimParam === 'Asia'}
-                                onChange={(e) => handleFilterChange('tenTim', 'Asia', e.target.checked)}
-                            /> Asia
-                        </label>
-                        <label>
-                            <input 
-                                type="checkbox" 
-                                checked={tenTimParam === 'Africa'}
-                                onChange={(e) => handleFilterChange('tenTim', 'Africa', e.target.checked)}
-                            /> Africa
-                        </label>
-                    </div>
+    const pages = [];
+    const delta = 1;
 
-                    <div className="filter-group">
-                        <h4>Price</h4>
-                        <label>
-                            <input 
-                                type="radio" 
-                                name="price" 
-                                checked={!giaMinParam && !giaMaxParam}
-                                onChange={() => handleFilterChange('priceType', 'all', true)}
-                            /> All Prices
-                        </label>
-                        <label>
-                            <input 
-                                type="radio" 
-                                name="price" 
-                                checked={giaMaxParam === '75000000'}
-                                onChange={() => handleFilterChange('priceType', 'under3000', true)}
-                            /> Under $3,000
-                        </label>
-                        <label>
-                            <input 
-                                type="radio" 
-                                name="price" 
-                                checked={giaMinParam === '75000000'}
-                                onChange={() => handleFilterChange('priceType', 'over3000', true)}
-                            /> $3,000 & Above
-                        </label>
-                    </div>
+    pages.push(0);
 
-                    <div className="filter-group">
-                        <h4>Duration</h4>
-                        {/* Tạm thời giữ nguyên UI, chưa kết nối API vì Backend chưa có tham số lọc thời lượng */}
-                        <label><input type="checkbox" /> Under 7 Days</label>
-                        <label><input type="checkbox" /> 7 - 10 Days</label>
-                        <label><input type="checkbox" /> Over 10 Days</label>
-                    </div>
-                </aside>
+    if (currentPage - delta > 1) {
+      pages.push('...');
+    }
 
-                {/* CỘT PHẢI: DANH SÁCH TOUR */}
-                <div className="tour-results">
-                    {/* Thanh công cụ (Sort & Count) */}
-                    <div className="tour-toolbar">
-                        <span>Hiển thị <strong>{tours.length}</strong> tours</span>
-                        <div className="sort-box">
-                            <label>Sắp xếp: </label>
-                            <select>
-                                <option>Đề xuất</option>
-                                <option>Giá (Thấp đến Cao)</option>
-                                <option>Giá (Cao đến Thấp)</option>
-                            </select>
-                        </div>
-                    </div>
+    const start = Math.max(1, currentPage - delta);
+    const end = Math.min(totalPages - 2, currentPage + delta);
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
 
-                    {/* Danh sách thẻ Tour (Dữ liệu thật) */}
-                    {loading ? (
-                        <div className="loading-state">Đang tải dữ liệu...</div>
-                    ) : tours.length === 0 ? (
-                        <div className="loading-state">Không tìm thấy tour nào.</div>
-                    ) : (
-                        <div className="tour-list-vertical">
-                            {tours.map(tour => (
-                                <div key={tour.maTour} className="tour-card-horizontal">
-                                    {/* Ảnh bên trái */}
-                                    <div className="tour-card-img">
-                                        <img 
-                                            src={tour.hinhAnhChinh || 'https://picsum.photos/400/300'} 
-                                            alt={tour.tenTour} 
-                                        />
-                                        <span className="tour-badge">{tour.tenLoaiTour}</span>
-                                    </div>
-                                    
-                                    {/* Thông tin bên phải */}
-                                    <div className="tour-card-info">
-                                        <div className="tour-card-top">
-                                            <span className="tour-location">📍 {tour.diemDen}</span>
-                                        </div>
-                                        <h3 className="tour-title">{tour.tenTour}</h3>
-                                        
-                                        <div className="tour-rating">
-                                            <span className="stars">★★★★★</span>
-                                            <span className="rating-score">4.8</span>
-                                            <span className="review-count">(120 reviews)</span>
-                                        </div>
-                                        
-                                        <div className="tour-card-bottom">
-                                            <div className="tour-price">
-                                                <span>Giá từ</span>
-                                                <strong>{tour.giaNguoiLon?.toLocaleString('vi-VN')} đ</strong>
-                                            </div>
-                                            <Link to={`/tour/${tour.maTour}`} className="btn-view-tour">
-                                                Xem Chi Tiết
-                                            </Link>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
+    if (currentPage + delta < totalPages - 2) {
+      pages.push('...');
+    }
 
-                    {/* PHÂN TRANG THÔNG MINH */}
-                    {!loading && totalPages > 1 && (
-                        <div className="pagination">
-                            <button 
-                                className="page-btn" 
-                                disabled={currentPage === 0}
-                                onClick={() => handlePageChange(currentPage - 1)}
-                            >
-                                ‹
-                            </button>
-                            {renderPagination()}
-                            <button 
-                                className="page-btn" 
-                                disabled={currentPage === totalPages - 1}
-                                onClick={() => handlePageChange(currentPage + 1)}
-                            >
-                                ›
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
+    if (totalPages > 1) {
+      pages.push(totalPages - 1);
+    }
+
+    return pages.map((page, index) => {
+      if (page === '...') {
+        return (
+          <span key={`ellipsis-${index}`} className="collette-page-ellipsis">
+            ...
+          </span>
+        );
+      }
+      return (
+        <button
+          key={page}
+          type="button"
+          className={`collette-page-num ${currentPage === page ? 'is-active' : ''}`}
+          onClick={() => handlePageChange(page)}
+          aria-current={currentPage === page ? 'page' : undefined}
+        >
+          {page + 1}
+        </button>
+      );
+    });
+  };
+
+  return (
+    <div className="tour-page-wrapper">
+      <div className="tour-page-banner">
+        <div className="container">
+          <h1>
+            {effectiveSearchText ? `Tours: ${effectiveSearchText}` : 'Find Your Tour'}
+          </h1>
+          <p>Explore our expertly crafted tours around the world.</p>
         </div>
-    );
+      </div>
+
+      <div className="container tour-layout">
+        {/* CỘT TRÁI: BỘ LỌC */}
+        <aside className="tour-filters">
+          <h3>Filter By</h3>
+
+          <div className="filter-group">
+            <h4>Destination</h4>
+            {['Europe', 'North America', 'Asia', 'Africa'].map((region) => (
+              <label key={region}>
+                <input
+                  type="checkbox"
+                  checked={effectiveSearchText.toLowerCase() === region.toLowerCase()}
+                  onChange={(e) => handleFilterChange('tenTim', region, e.target.checked)}
+                />{' '}
+                {region}
+              </label>
+            ))}
+          </div>
+
+          <div className="filter-group">
+            <h4>Price</h4>
+            <label>
+              <input
+                type="radio"
+                name="price"
+                checked={!giaMinParam && !giaMaxParam}
+                onChange={() => handleFilterChange('priceType', 'all', true)}
+              />{' '}
+              All Prices
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="price"
+                checked={giaMaxParam === '75000000'}
+                onChange={() => handleFilterChange('priceType', 'under3000', true)}
+              />{' '}
+              Under $3,000
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="price"
+                checked={giaMinParam === '75000000'}
+                onChange={() => handleFilterChange('priceType', 'over3000', true)}
+              />{' '}
+              $3,000 &amp; Above
+            </label>
+          </div>
+
+          <div className="filter-group">
+            <h4>Duration</h4>
+            <label>
+              <input type="checkbox" /> Under 7 Days
+            </label>
+            <label>
+              <input type="checkbox" /> 7 - 10 Days
+            </label>
+            <label>
+              <input type="checkbox" /> Over 10 Days
+            </label>
+          </div>
+        </aside>
+
+        {/* CỘT PHẢI: DANH SÁCH TOUR KIỂU GRID + PHÂN TRANG COLLETTE */}
+        <div className="tour-results">
+          <div className="tour-toolbar">
+            <span>
+              Hiển thị <strong>{sortedTours.length}</strong> /{' '}
+              <strong>{totalElements}</strong> tours
+            </span>
+            <div className="sort-box">
+              <label htmlFor="tourSortSelect">Sắp xếp: </label>
+              <select
+                id="tourSortSelect"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                <option value="recommended">Đề xuất</option>
+                <option value="priceAsc">Giá (Thấp đến Cao)</option>
+                <option value="priceDesc">Giá (Cao đến Thấp)</option>
+              </select>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="loading-state">Đang tải dữ liệu...</div>
+          ) : sortedTours.length === 0 ? (
+            <div className="loading-state">Không tìm thấy tour nào.</div>
+          ) : (
+            <div className="collette-tour-grid">
+              {sortedTours.map((tour) => (
+                <article key={tour.maTour} className="collette-tour-card">
+                  <Link to={`/tour/${tour.maTour}`} className="collette-tour-media">
+                    <img
+                      src={tour.hinhAnhChinh || 'https://picsum.photos/600/400'}
+                      alt={tour.tenTour}
+                    />
+                    {tour.tenLoaiTour && (
+                      <span className="collette-tour-tag">{tour.tenLoaiTour}</span>
+                    )}
+                  </Link>
+
+                  <div className="collette-tour-body">
+                    <div className="collette-tour-dest">{tour.diemDen}</div>
+                    <h3 className="collette-tour-name">
+                      <Link to={`/tour/${tour.maTour}`}>{tour.tenTour}</Link>
+                    </h3>
+
+                    <div className="collette-tour-meta">
+                      <span className="collette-stars">★★★★★</span>
+                      <span className="collette-rating-val">4.8</span>
+                      <span className="collette-rating-cnt">(120)</span>
+                    </div>
+
+                    <div className="collette-tour-footer">
+                      <div className="collette-price-block">
+                        <span className="collette-price-label">Giá từ</span>
+                        <strong className="collette-price-amount">
+                          {tour.giaNguoiLon?.toLocaleString('vi-VN')} đ
+                        </strong>
+                      </div>
+                      <Link to={`/tour/${tour.maTour}`} className="collette-btn-detail">
+                        Xem Chi Tiết
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {/* PHÂN TRANG GIỐNG ẢNH MẪU */}
+          {!loading && totalElements > 0 && (
+            <div className="collette-pagination-wrap">
+              <div className="collette-showing-text">
+                Showing {rangeStart}-{rangeEnd} of {totalElements} tours
+              </div>
+
+              {totalPages > 1 && (
+                <nav className="collette-pagination-nav" aria-label="Pagination">
+                  <button
+                    type="button"
+                    className="collette-page-arrow"
+                    disabled={currentPage === 0}
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    aria-label="Previous page"
+                  >
+                    ‹
+                  </button>
+
+                  {renderPaginationButtons()}
+
+                  <button
+                    type="button"
+                    className="collette-page-arrow"
+                    disabled={currentPage >= totalPages - 1}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    aria-label="Next page"
+                  >
+                    ›
+                  </button>
+                </nav>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
