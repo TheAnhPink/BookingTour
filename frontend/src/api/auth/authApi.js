@@ -52,6 +52,10 @@ export const authApi = {
         const res = await axiosClient.get('/auth/me', config);
         return res.data;
     },
+    async capNhatHoSo(payload) {
+        const res = await axiosClient.put('/auth/me', payload);
+        return res.data;
+    },
     async doiMatKhau(payload) {
         const res = await axiosClient.post('/auth/doi-mat-khau', payload);
         return res.data;

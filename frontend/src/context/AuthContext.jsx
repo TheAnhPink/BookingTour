@@ -66,6 +66,10 @@ export function AuthProvider({ children }) {
     }
   }
 
+  function updateUserLocal(nextUser) {
+    setUser(nextUser);
+  }
+
   const isAuthenticated = Boolean(user && token);
   const isAdmin = user?.vaiTro === 'QUAN_TRI_VIEN';
   const isCustomer = user?.vaiTro === 'KHACH_HANG';
@@ -82,6 +86,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUserLocal,
       }}
     >
       {children}

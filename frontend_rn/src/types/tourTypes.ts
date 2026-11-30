@@ -21,7 +21,9 @@ export type ChiTietTour= Tour &{
 }
 
 export type LoaiTour={
-    maLoaiTour: number,
-    tenLoaiTour: string,
-    moTa: string
+    maLoai: number,
+    tenLoai: string,
+    moTa?: string,
+    maLoaiTour?: number,
+    tenLoaiTour?: string
 }

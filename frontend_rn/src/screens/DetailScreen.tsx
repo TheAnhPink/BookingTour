@@ -31,6 +31,8 @@ function DetailScreen({ route, navigation }: Props) {
   // State Modal
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedLKH, setSelectedLKH] = useState<any>(null);
+  const [modalError, setModalError] = useState('');
+  const [cartNotice, setCartNotice] = useState('');
 
   const [slNL, setSlNL] = useState(1);
   const [slTE, setSlTE] = useState(0);
@@ -54,6 +56,7 @@ function DetailScreen({ route, navigation }: Props) {
     setSlNL(1);
     setSlTE(0);
     setSlEB(0);
+    setModalError('');
     setModalVisible(true);
   };
 
@@ -61,20 +64,21 @@ function DetailScreen({ route, navigation }: Props) {
   const dongModal = () => {
     setModalVisible(false);
     setSelectedLKH(null);
+    setModalError('');
   };
+
+  // Lấy mã lịch khởi hành (tương thích cả maLichKH và maLichKhoiHanh)
+  const layMaLichKH = (lkh: any) => lkh?.maLichKH ?? lkh?.maLichKhoiHanh;
 
   // Kiểm tra số lượng khách
   const kiemTraSoLuong = () => {
     if (!selectedLKH) {
-      Alert.alert('Thông báo', 'Vui lòng chọn lịch khởi hành!');
+      setModalError('Vui lòng chọn lịch khởi hành!');
       return false;
     }
 
     if (tongSoKhach > Number(selectedLKH.soChoConLai)) {
-      Alert.alert(
-        'Thông báo',
-        `Lịch này chỉ còn ${selectedLKH.soChoConLai} chỗ!`
-      );
+      setModalError(`Lịch này chỉ còn ${selectedLKH.soChoConLai} chỗ!`);
       return false;
     }
 
@@ -83,21 +87,28 @@ function DetailScreen({ route, navigation }: Props) {
 
   // Thêm vào giỏ hàng
   const xuLyThemVaoGio = async () => {
+    setModalError('');
     if (!kiemTraSoLuong()) return;
+
+    const maLich = layMaLichKH(selectedLKH);
+    if (!maLich) {
+      setModalError('Không xác định được mã lịch khởi hành!');
+      return;
+    }
 
     try {
       await themVaoGio({
-        maLichKhoiHanh: selectedLKH.maLichKhoiHanh,
+        maLichKhoiHanh: maLich,
         soLuongNguoiLon: slNL,
         soLuongTreEm: slTE,
         soLuongEmBe: slEB,
       });
 
       dongModal();
-      Alert.alert('Giỏ hàng', 'Đã thêm tour vào giỏ hàng thành công!');
+      setCartNotice('Đã thêm tour vào giỏ hàng thành công!');
+      setTimeout(() => setCartNotice(''), 5000);
     } catch (error: any) {
-      Alert.alert(
-        'Lỗi',
+      setModalError(
         error?.response?.data?.message ||
           error?.message ||
           'Không thể thêm tour vào giỏ hàng!'
@@ -107,10 +118,18 @@ function DetailScreen({ route, navigation }: Props) {
 
   // Đặt ngay
   const xuLyDatNgay = () => {
+    setModalError('');
     if (!kiemTraSoLuong()) return;
 
     const thongTinDat = {
-      maLichKhoiHanh: selectedLKH.maLichKhoiHanh,
+      maLichKhoiHanh: layMaLichKH(selectedLKH),
+      maTour: data?.maTour,
+      tenTour: data?.tenTour,
+      ngayKhoiHanh: selectedLKH?.ngayKhoiHanh,
+      soChoConLai: selectedLKH?.soChoConLai,
+      giaNguoiLon: Number(data?.giaNguoiLon || 0),
+      giaTreEm: Number(data?.giaTreEm ?? Number(data?.giaNguoiLon || 0) * 0.75),
+      giaEmBe: Number(data?.giaEmBe ?? Number(data?.giaNguoiLon || 0) * 0.25),
       soLuongNguoiLon: slNL,
       soLuongTreEm: slTE,
       soLuongEmBe: slEB,
@@ -119,17 +138,7 @@ function DetailScreen({ route, navigation }: Props) {
     dongModal();
 
     if (!user) {
-      Alert.alert(
-        'Yêu cầu đăng nhập',
-        'Vui lòng đăng nhập để tiếp tục đặt tour.',
-        [
-          { text: 'Hủy', style: 'cancel' },
-          {
-            text: 'Đăng nhập',
-            onPress: () => navigation.navigate('Login'),
-          },
-        ]
-      );
+      navigation.navigate('Login');
     } else {
       navigation.navigate('Checkout', thongTinDat);
     }
@@ -139,8 +148,8 @@ function DetailScreen({ route, navigation }: Props) {
   if (isLoading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#e91e63" />
-        <Text>Đang tải dữ liệu...</Text>
+        <ActivityIndicator size="large" color="#0f172a" />
+        <Text style={{ color: '#475569' }}>Đang tải dữ liệu...</Text>
       </View>
     );
   }
@@ -149,14 +158,33 @@ function DetailScreen({ route, navigation }: Props) {
   if (isError || !data) {
     return (
       <View style={styles.centered}>
-        <Ionicons name="alert-circle-outline" size={50} color="#e91e63" />
-        <Text>Không tìm thấy tour này!</Text>
+        <Ionicons name="alert-circle-outline" size={50} color="#dc2626" />
+        <Text style={{ color: '#475569' }}>Không tìm thấy tour này!</Text>
       </View>
     );
   }
 
   return (
     <>
+      {cartNotice ? (
+        <View
+          style={{
+            backgroundColor: '#f0fdf4',
+            borderBottomWidth: 1,
+            borderBottomColor: '#bbf7d0',
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: '#166534', fontWeight: '600', fontSize: 13.5 }}>{cartNotice}</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Cart')}>
+            <Text style={{ color: '#15803d', fontWeight: '700', fontSize: 13.5 }}>Xem giỏ hàng →</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       <ScrollView
         style={styles.container}
         showsVerticalScrollIndicator={false}
@@ -172,7 +200,7 @@ function DetailScreen({ route, navigation }: Props) {
           <Text style={styles.tourName}>{data.tenTour}</Text>
 
           <Text style={styles.destination}>
-            <Ionicons name="location-sharp" size={15} color="#e91e63" />
+            <Ionicons name="location-outline" size={15} color="#64748b" />
             {' '}{data.diemDen}
           </Text>
 
@@ -231,11 +259,18 @@ function DetailScreen({ route, navigation }: Props) {
 
                 <View style={styles.row}>
                   <Text style={styles.label}>Khách sạn:</Text>
-                  <Text style={styles.value}>
-                    {lkh.tenKhachSan || 'Chưa cập nhật'}
-                    {' '}
-                    {'⭐'.repeat(Number(lkh.hangSaoKhachSan) || 0)}
-                  </Text>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                    <Text style={styles.value}>
+                      {lkh.tenKhachSan || 'Chưa cập nhật'}
+                    </Text>
+                    {Number(lkh.hangSaoKhachSan) > 0 && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                        {Array.from({ length: Number(lkh.hangSaoKhachSan) }).map((_, i) => (
+                          <Ionicons key={i} name="star" size={13} color="#f59e0b" />
+                        ))}
+                      </View>
+                    )}
+                  </View>
                 </View>
 
                 <View style={styles.hangNut}>
@@ -289,6 +324,21 @@ function DetailScreen({ route, navigation }: Props) {
               }
             </Text>
 
+            {modalError ? (
+              <View
+                style={{
+                  backgroundColor: '#fef2f2',
+                  borderWidth: 1,
+                  borderColor: '#fecaca',
+                  borderRadius: 8,
+                  padding: 10,
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ color: '#991b1b', fontSize: 13 }}>{modalError}</Text>
+              </View>
+            ) : null}
+
             {/* Người lớn */}
             <View style={styles.hangKhach}>
               <View>
@@ -310,7 +360,7 @@ function DetailScreen({ route, navigation }: Props) {
                     if (tongSoKhach < Number(selectedLKH?.soChoConLai)) {
                       setSlNL(slNL + 1);
                     } else {
-                      Alert.alert('Thông báo', 'Không đủ chỗ!');
+                      setModalError('Không đủ chỗ!');
                     }
                   }}
                 >
@@ -340,7 +390,7 @@ function DetailScreen({ route, navigation }: Props) {
                     if (tongSoKhach < Number(selectedLKH?.soChoConLai)) {
                       setSlTE(slTE + 1);
                     } else {
-                      Alert.alert('Thông báo', 'Không đủ chỗ!');
+                      setModalError('Không đủ chỗ!');
                     }
                   }}
                 >
@@ -370,7 +420,7 @@ function DetailScreen({ route, navigation }: Props) {
                     if (tongSoKhach < Number(selectedLKH?.soChoConLai)) {
                       setSlEB(slEB + 1);
                     } else {
-                      Alert.alert('Thông báo', 'Không đủ chỗ!');
+                      setModalError('Không đủ chỗ!');
                     }
                   }}
                 >
@@ -393,9 +443,9 @@ function DetailScreen({ route, navigation }: Props) {
                 disabled={isPending}
               >
                 {isPending ? (
-                  <ActivityIndicator color="#c2185b" />
+                  <ActivityIndicator color="#0f172a" />
                 ) : (
-                  <Text style={{ fontWeight: 'bold', color: '#c2185b' }}>
+                  <Text style={{ fontWeight: '700', color: '#0f172a' }}>
                     Thêm vào giỏ
                   </Text>
                 )}
@@ -405,7 +455,7 @@ function DetailScreen({ route, navigation }: Props) {
                 style={[styles.btnModal, styles.btnDat]}
                 onPress={xuLyDatNgay}
               >
-                <Text style={{ fontWeight: 'bold', color: '#fff' }}>
+                <Text style={{ fontWeight: '700', color: '#ffffff' }}>
                   Đặt ngay
                 </Text>
               </TouchableOpacity>
@@ -418,40 +468,48 @@ function DetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
-  image: { width: '100%', height: 240, backgroundColor: '#fce4ec' },
-  section: { margin: 14 },
-  tourName: { fontSize: 20, fontWeight: 'bold', color: '#1a1a1a' },
-  destination: { fontSize: 14, color: '#555', marginTop: 4 },
-  price: { fontSize: 16, fontWeight: 'bold', color: '#e91e63', marginTop: 8 },
-  sectionTitle: { fontSize: 17, fontWeight: 'bold', marginBottom: 10, color: '#1a1a1a' },
-  card: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 10, gap: 7 },
-  cardTitle: { fontWeight: 'bold', color: '#c2185b' },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10, backgroundColor: '#f8fafc' },
+  image: { width: '100%', height: 250, backgroundColor: '#f1f5f9' },
+  section: { margin: 14, maxWidth: 860, width: '100%', alignSelf: 'center', paddingHorizontal: 14 },
+  tourName: { fontSize: 21, fontWeight: '800', color: '#0f172a' },
+  destination: { fontSize: 14, color: '#64748b', marginTop: 4 },
+  price: { fontSize: 18, fontWeight: '800', color: '#dc2626', marginTop: 8 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', marginBottom: 10, color: '#0f172a' },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    gap: 7,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  cardTitle: { fontWeight: '700', color: '#0f172a' },
   row: { flexDirection: 'row', marginBottom: 6 },
-  label: { width: 90, color: '#777' },
-  value: { flex: 1, fontWeight: '500', color: '#222' },
-  hangNut: { flexDirection: 'row', gap: 10, marginTop: 12, borderTopWidth: 1, borderTopColor: '#eee', paddingTop: 12 },
-  nutGioHang: { flex: 1, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e91e63', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  nutDatNgay: { flex: 1, backgroundColor: '#e91e63', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  chuNut: { fontWeight: 'bold', color: '#c2185b' },
+  label: { width: 92, color: '#64748b', fontSize: 13.5 },
+  value: { flex: 1, fontWeight: '600', color: '#0f172a', fontSize: 13.5 },
+  hangNut: { flexDirection: 'row', gap: 10, marginTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 12 },
+  nutGioHang: { flex: 1, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#0f172a', paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
+  nutDatNgay: { flex: 1, backgroundColor: '#0f172a', paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
+  chuNut: { fontWeight: '700', color: '#0f172a' },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: '#ffffff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-  modalTitle: { fontSize: 18, fontWeight: 'bold' },
-  ngayDi: { color: '#666', marginBottom: 20 },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
+  ngayDi: { color: '#64748b', marginBottom: 18 },
   hangKhach: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-  tenKhach: { fontWeight: 'bold' },
-  moTaKhach: { fontSize: 12, color: '#888' },
-  nutTangGiam: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#ddd', borderRadius: 8, overflow: 'hidden' },
-  nutText: { paddingHorizontal: 15, paddingVertical: 5, fontSize: 18, fontWeight: 'bold', backgroundColor: '#f9f9f9' },
-  soLuongText: { paddingHorizontal: 15, fontSize: 16, fontWeight: 'bold' },
-  tongKhach: { textAlign: 'right', color: '#c2185b', fontWeight: 'bold', marginTop: 5 },
-  hangNutModal: { flexDirection: 'row', gap: 10, marginTop: 25 },
-  btnModal: { flex: 1, padding: 14, borderRadius: 8, alignItems: 'center' },
-  btnGio: { backgroundColor: '#fce4ec' },
-  btnDat: { backgroundColor: '#e91e63' },
+  tenKhach: { fontWeight: '700', color: '#0f172a' },
+  moTaKhach: { fontSize: 12, color: '#64748b' },
+  nutTangGiam: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, overflow: 'hidden' },
+  nutText: { paddingHorizontal: 15, paddingVertical: 5, fontSize: 18, fontWeight: '700', backgroundColor: '#f8fafc', color: '#0f172a' },
+  soLuongText: { paddingHorizontal: 15, fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  tongKhach: { textAlign: 'right', color: '#0f172a', fontWeight: '700', marginTop: 5 },
+  hangNutModal: { flexDirection: 'row', gap: 10, marginTop: 22 },
+  btnModal: { flex: 1, padding: 14, borderRadius: 10, alignItems: 'center' },
+  btnGio: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1' },
+  btnDat: { backgroundColor: '#0f172a' },
 });
 
 export default DetailScreen;

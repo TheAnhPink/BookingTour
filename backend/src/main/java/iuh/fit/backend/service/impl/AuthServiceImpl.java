@@ -1,5 +1,6 @@
 package iuh.fit.backend.service.impl;
 
+import iuh.fit.backend.dto.request.CapNhatHoSoRequest;
 import iuh.fit.backend.dto.request.DangKyRequest;
 import iuh.fit.backend.dto.request.DangNhapRequest;
 import iuh.fit.backend.dto.request.DoiMatKhauRequest;
@@ -113,6 +114,26 @@ public class AuthServiceImpl implements AuthService {
         NguoiDung nd = nguoiDungRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
         return toDTO(nd);
+    }
+
+    @Override
+    @Transactional
+    public NguoiDungDTO capNhatHoSo(CapNhatHoSoRequest req) {
+        Long id = SecurityUtils.getCurrentUserId();
+        NguoiDung nd = nguoiDungRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+
+        String sdtMoi = req.getSoDienThoai().trim();
+        if (nguoiDungRepository.existsBySoDienThoaiAndMaNguoiDungNot(sdtMoi, id)) {
+            throw new RuntimeException("Số điện thoại đã được tài khoản khác sử dụng!");
+        }
+
+        nd.setHoTen(req.getHoTen().trim());
+        nd.setSoDienThoai(sdtMoi);
+        nd.setNgaySinh(req.getNgaySinh());
+        nd.setCccdHoChieu(req.getCccdHoChieu().trim());
+
+        return toDTO(nguoiDungRepository.save(nd));
     }
 
     @Override

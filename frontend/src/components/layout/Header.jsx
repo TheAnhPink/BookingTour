@@ -1,8 +1,58 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ShoppingCart, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { parseAuthError } from '../../api/auth/authApi';
+import { useGioHang } from '../../hooks/useGioHang';
 import '../../styles/layout.css';
+
+function HeaderCartButton() {
+  const { data: items = [] } = useGioHang();
+  const count = Array.isArray(items) ? items.length : 0;
+
+  return (
+    <Link
+      to="/cart"
+      title="Giỏ hàng"
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: 38,
+        height: 38,
+        borderRadius: '50%',
+        background: '#f1f5f9',
+        color: '#0b1b2a',
+        textDecoration: 'none',
+      }}
+    >
+      <ShoppingCart size={18} strokeWidth={2.2} />
+      {count > 0 && (
+        <span
+          style={{
+            position: 'absolute',
+            top: -3,
+            right: -3,
+            minWidth: 18,
+            height: 18,
+            padding: '0 4px',
+            borderRadius: 999,
+            background: '#dc2626',
+            color: '#ffffff',
+            fontSize: 11,
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {count}
+        </span>
+      )}
+    </Link>
+  );
+}
 
 function TabIcon({ type }) {
   if (type === 'star') {
@@ -391,11 +441,6 @@ export default function Header() {
                 <span>
                   Xin chào, <strong>{user.hoTen}</strong>
                 </span>
-                {isAdmin && (
-                  <Link to="/admin" className="login-link">
-                    Quản trị
-                  </Link>
-                )}
                 <button
                   type="button"
                   className="login-link"
@@ -608,7 +653,7 @@ export default function Header() {
 
           <Link className="nav-link" to="/deals">Deals</Link>
           {isAdmin && (
-            <Link className="nav-link" to="/admin">Admin</Link>
+            <Link className="nav-link" to="/admin">Quản trị</Link>
           )}
         </nav>
 
@@ -623,6 +668,24 @@ export default function Header() {
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </a>
+          <HeaderCartButton />
+          <Link
+            to="/account"
+            title="Tài khoản"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: '#f1f5f9',
+              color: '#0b1b2a',
+              textDecoration: 'none',
+            }}
+          >
+            <User size={18} strokeWidth={2.2} />
+          </Link>
         </div>
       </div>
 

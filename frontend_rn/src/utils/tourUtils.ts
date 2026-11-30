@@ -1,10 +1,15 @@
-export function formatDate(dateTuDbs: string): string{
-    // 2026-12-20T08:30:00
-    const [phanNgay, phanGio]= dateTuDbs.split("T")
-    const [nam,thang,ngay]= phanNgay.split("-")
-    const gio= phanGio.substring(0,5)
-
-    return `${ngay}/${thang}/${nam} ${gio}`
+export function formatDate(dateTuDbs?: string | null): string {
+    if (!dateTuDbs) return "";
+    // Hỗ trợ cả "2026-12-20T08:30:00" (LocalDateTime) và "2026-12-20" (LocalDate)
+    const [phanNgay, phanGio] = String(dateTuDbs).trim().split(/[T ]/);
+    const parts = phanNgay.split("-");
+    if (parts.length !== 3) return String(dateTuDbs);
+    const [nam, thang, ngay] = parts;
+    if (phanGio) {
+        const gio = phanGio.substring(0, 5);
+        return `${ngay}/${thang}/${nam} ${gio}`;
+    }
+    return `${ngay}/${thang}/${nam}`;
 }
 
 export function formatPrice(giaCu: number) :string{

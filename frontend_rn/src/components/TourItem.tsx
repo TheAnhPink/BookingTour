@@ -27,28 +27,24 @@ function TourItem({ tour, onPress, onAddToCart }: Props) {
 
         {/* Điểm đến */}
         <View style={styles.row}>
-          <Ionicons name="location-sharp" size={14} color="#e91e63" />
+          <Ionicons name="location-outline" size={14} color="#64748b" />
           <Text style={styles.destination}>{tour.diemDen}</Text>
         </View>
 
-        {/* Footer: giá + nút giỏ */}
+        {/* Footer: giá + nút chi tiết */}
         <View style={styles.footer}>
           <View style={styles.priceBox}>
-            <Ionicons name="cash-outline" size={14} color="#e91e63" style={{ marginRight: 4 }} />
             <Text style={styles.price}>{formatPrice(tour.giaNguoiLon)}</Text>
             <Text style={styles.perPerson}>/khách</Text>
           </View>
 
           <TouchableOpacity
             style={styles.cartBtn}
-            onPress={(e) => {
-              e.stopPropagation?.()
-              onAddToCart?.()
-            }}
+            onPress={onPress}
             activeOpacity={0.75}
           >
-            <Ionicons name="cart" size={15} color="#c2185b" />
-            <Text style={styles.cartBtnText}>Thêm vào giỏ</Text>
+            <Text style={styles.cartBtnText}>Xem chi tiết</Text>
+            <Ionicons name="chevron-forward" size={14} color="#ffffff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -58,49 +54,49 @@ function TourItem({ tour, onPress, onAddToCart }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
     marginHorizontal: 12,
     marginVertical: 7,
     overflow: 'hidden',
-    shadowColor: '#e91e63',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
     borderWidth: 1,
-    borderColor: '#fce4ec',
+    borderColor: '#e2e8f0',
   },
-  cardPressed: { opacity: 0.88 },
+  cardPressed: { opacity: 0.9 },
   image: {
     width: '100%',
-    height: 170,
-    backgroundColor: '#fce4ec',
+    height: 175,
+    backgroundColor: '#f1f5f9',
   },
   typeBadge: {
     position: 'absolute',
     top: 12,
     left: 12,
-    backgroundColor: '#e91e63',
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 20,
+    borderRadius: 999,
   },
   typeText: {
-    fontSize: 11,
-    color: '#fff',
+    fontSize: 11.5,
+    color: '#ffffff',
     fontWeight: '700',
   },
   info: {
-    padding: 13,
+    padding: 14,
     gap: 6,
   },
   name: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: '#0f172a',
     lineHeight: 22,
   },
   row: {
@@ -110,7 +106,7 @@ const styles = StyleSheet.create({
   },
   destination: {
     fontSize: 13,
-    color: '#c2185b',
+    color: '#64748b',
     fontWeight: '500',
     flex: 1,
   },
@@ -119,36 +115,37 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
   },
   priceBox: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
   },
   price: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#e91e63',
+    color: '#dc2626',
   },
   perPerson: {
     fontSize: 12,
-    color: '#999',
+    color: '#64748b',
     marginLeft: 2,
   },
   cartBtn: {
-    backgroundColor: '#fce4ec',
+    backgroundColor: '#0f172a',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#f48fb1',
+    gap: 4,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   cartBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#c2185b',
+    color: '#ffffff',
   },
 })
 

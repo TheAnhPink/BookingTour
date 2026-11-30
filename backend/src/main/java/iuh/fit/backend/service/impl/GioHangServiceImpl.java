@@ -40,16 +40,23 @@ public class GioHangServiceImpl implements GioHangService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tổng số lượng khách phải lớn hơn 0");
         }
 
-        // Tìm lịch khởi hành để lấy thông tin giá và tour
         LichKhoiHanh lkh = lichKhoiHanhRepository.findById(maLichKhoiHanh)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
 
         List<GioHangResponse> gioHang = getGioHang(session);
 
-        // Kiểm tra xem lịch khởi hành này đã có trong giỏ chưa
+        // Nếu lịch khởi hành đã có trong giỏ thì cộng dồn số lượng và kiểm tra chỗ trống
         for (GioHangResponse item : gioHang) {
             if (Objects.equals(item.getMaLichKhoiHanh(), maLichKhoiHanh)) {
-                // Nếu có rồi thì cộng dồn số lượng
+                int tongMoi = (item.getSoLuongNguoiLon() + slNL)
+                        + (item.getSoLuongTreEm() + slTE)
+                        + (item.getSoLuongEmBe() + slEB);
+                if (lkh.getSoChoConLai() != null && tongMoi > lkh.getSoChoConLai()) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Tổng số khách vượt quá số chỗ trống còn lại (" + lkh.getSoChoConLai() + " chỗ)"
+                    );
+                }
                 item.setSoLuongNguoiLon(item.getSoLuongNguoiLon() + slNL);
                 item.setSoLuongTreEm(item.getSoLuongTreEm() + slTE);
                 item.setSoLuongEmBe(item.getSoLuongEmBe() + slEB);
@@ -59,7 +66,13 @@ public class GioHangServiceImpl implements GioHangService {
             }
         }
 
-        // Nếu chưa có thì tạo mới
+        if (lkh.getSoChoConLai() != null && (slNL + slTE + slEB) > lkh.getSoChoConLai()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Lịch khởi hành này chỉ còn " + lkh.getSoChoConLai() + " chỗ trống"
+            );
+        }
+
         GioHangResponse moi = new GioHangResponse();
         moi.setMaLichKhoiHanh(lkh.getMaLichKhoiHanh());
         moi.setMaTour(lkh.getTour().getMaTour());
@@ -87,9 +100,17 @@ public class GioHangServiceImpl implements GioHangService {
         if (slNL < 0 || slTE < 0 || slEB < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số lượng không hợp lệ");
         }
-        // Nếu tổng số lượng = 0 thì coi như xóa khỏi giỏ
         if (slNL + slTE + slEB == 0) {
             return xoaTour(maLichKhoiHanh, session);
+        }
+
+        LichKhoiHanh lkh = lichKhoiHanhRepository.findById(maLichKhoiHanh)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lịch khởi hành"));
+        if (lkh.getSoChoConLai() != null && (slNL + slTE + slEB) > lkh.getSoChoConLai()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Lịch khởi hành này chỉ còn " + lkh.getSoChoConLai() + " chỗ trống"
+            );
         }
 
         List<GioHangResponse> gioHang = getGioHang(session);
@@ -122,11 +143,13 @@ public class GioHangServiceImpl implements GioHangService {
         session.removeAttribute(GIO_HANG_KEY);
     }
 
-    // Hàm phụ trợ: Tự động tính lại tổng tiền mỗi khi thay đổi số lượng
     private void tinhTongTien(GioHangResponse item) {
-        BigDecimal tienNL = item.getGiaNguoiLon().multiply(BigDecimal.valueOf(item.getSoLuongNguoiLon()));
-        BigDecimal tienTE = item.getGiaTreEm().multiply(BigDecimal.valueOf(item.getSoLuongTreEm()));
-        BigDecimal tienEB = item.getGiaEmBe().multiply(BigDecimal.valueOf(item.getSoLuongEmBe()));
+        BigDecimal giaNL = item.getGiaNguoiLon() != null ? item.getGiaNguoiLon() : BigDecimal.ZERO;
+        BigDecimal giaTE = item.getGiaTreEm() != null ? item.getGiaTreEm() : BigDecimal.ZERO;
+        BigDecimal giaEB = item.getGiaEmBe() != null ? item.getGiaEmBe() : BigDecimal.ZERO;
+        BigDecimal tienNL = giaNL.multiply(BigDecimal.valueOf(item.getSoLuongNguoiLon()));
+        BigDecimal tienTE = giaTE.multiply(BigDecimal.valueOf(item.getSoLuongTreEm()));
+        BigDecimal tienEB = giaEB.multiply(BigDecimal.valueOf(item.getSoLuongEmBe()));
         item.setTongTien(tienNL.add(tienTE).add(tienEB));
     }
 }

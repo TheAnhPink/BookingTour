@@ -9,7 +9,7 @@ public class DoiMatKhauRequest {
     @NotBlank(message = "Mật khẩu cũ không được để trống")
     private String matKhauCu;
 
-    @NotBlank(message = "Mật khẩu mới không được để trống, và tối thiểu 8 ký tự")
-    @Size(min = 8, max = 100)
+    @NotBlank(message = "Mật khẩu mới không được để trống")
+    @Size(min = 8, max = 100, message = "Mật khẩu mới phải từ 8 đến 100 ký tự")
     private String matKhauMoi;
 }

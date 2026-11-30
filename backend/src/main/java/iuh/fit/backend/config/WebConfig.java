@@ -16,8 +16,8 @@ import java.util.List;
 public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**") // Áp dụng cho tất cả các API có đường dẫn bắt đầu bằng /api/
-                .allowedOriginPatterns("http://localhost:5173", "http://localhost:8080") // Cho phép cổng của React Vite
+        registry.addMapping("/api/**")
+                .allowedOriginPatterns("http://localhost:5173", "http://localhost:8081")
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
 //        Cho phép Frontend đọc Header Authorization trong response
@@ -36,7 +36,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(){
         CorsConfiguration config= new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:5173","http://localhost:8080"));
+        config.setAllowedOriginPatterns(List.of("http://localhost:5173", "http://localhost:8081"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization"));

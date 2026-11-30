@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -15,10 +14,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { getTourAPI } from '../api/tourApi';
 import TourItem from '../components/TourItem';
+import DatePickerField from '../components/common/DatePickerField';
 import { LoaiTour } from '../types/tourTypes';
 import { getDSLoaiTourAPI } from '../api/loaiTourApi';
 
-function ListTourScreen({ navigation }: any) {
+function ListTourScreen({ route, navigation }: any) {
   const [trang, setTrang] = useState(0);
   const [tuTim, setTuTim] = useState('');
   const [giaMin, setGiaMin] = useState('');
@@ -28,15 +28,32 @@ function ListTourScreen({ navigation }: any) {
   const [maLoaiTour, setMaLoaiTour] = useState<number | null>(null);
   const [showFilter, setShowFilter] = useState(false);
 
-  // thamSo là bộ lọc đang dùng để gọi API, thamSo đổi thì useQuery tự gọi lại
   const [thamSo, setThamSo] = useState<any>({ trang: 0, size: 10 });
+  const isFirstRender = useRef(true);
+
+  // Nhận bộ lọc khi điều hướng từ Trang chủ (tìm kiếm hoặc chọn loại tour)
+  useEffect(() => {
+    const incomingTen = route?.params?.tenTim;
+    const incomingLoai = route?.params?.maLoaiTim;
+    if (incomingTen === undefined && incomingLoai === undefined) return;
+
+    const nextTen = typeof incomingTen === 'string' ? incomingTen : '';
+    const nextLoai = incomingLoai != null ? Number(incomingLoai) : null;
+    setTuTim(nextTen);
+    setMaLoaiTour(nextLoai);
+    setTrang(0);
+    setThamSo({
+      trang: 0,
+      size: 10,
+      tenTim: nextTen.trim() || undefined,
+      maLoaiTim: nextLoai ?? undefined,
+    });
+  }, [route?.params?.tenTim, route?.params?.maLoaiTim]);
 
   const { data: duLieu, isLoading: dangTaiTour } = useQuery({
-    queryKey: ['tour', thamSo], // thamSo giống nhau thì lấy từ cache
+    queryKey: ['tour', thamSo],
     queryFn: () => getTourAPI(thamSo),
-    // khi chuyển trang, trong lúc load thì nó giữ dữ liệu cũ để hiển thị, 
-    // khi có dữ liệu mới rồi thì đổi qua dl mới
-    placeholderData: keepPreviousData, 
+    placeholderData: keepPreviousData,
   });
 
   const dsTour = duLieu?.content ?? [];
@@ -75,15 +92,27 @@ function ListTourScreen({ navigation }: any) {
     setThamSo({ trang: 0, size: 10 });
   };
 
+  // Tự động lọc lại sau khi người dùng ngừng gõ 450ms (giữ nguyên loại tour đang chọn)
   useEffect(() => {
-    const thoiGian = setTimeout(() => {
-      timTour(0);
-    }, 5000);
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setTrang(0);
+      setThamSo((prev: any) => ({
+        ...prev,
+        trang: 0,
+        tenTim: tuTim.trim() || undefined,
+      }));
+    }, 450);
 
-    return () => clearTimeout(thoiGian);
-    // khi còn đang gõ, từ tìm thay đổi thì useEffect tự chạy lại return cái cũ, 
-    // và chạy lại effect mới
+    return () => clearTimeout(timer);
   }, [tuTim]);
+
+  const activeCategoryName = dsLoaiTour?.find(
+    (lt) => (lt.maLoai ?? lt.maLoaiTour) === maLoaiTour
+  );
 
   const dsNutTrang = [];
   for (let i = 0; i < tongSoTrang; i++) {
@@ -93,7 +122,9 @@ function ListTourScreen({ navigation }: any) {
         style={[styles.nutTrang, trang === i && styles.nutTrangActive]}
         onPress={() => doiTrang(i)}
       >
-        <Text style={[styles.nutTrangText, trang === i && styles.nutTrangTextActive]}>{i + 1}</Text>
+        <Text style={[styles.nutTrangText, trang === i && styles.nutTrangTextActive]}>
+          {i + 1}
+        </Text>
       </TouchableOpacity>
     );
   }
@@ -101,170 +132,207 @@ function ListTourScreen({ navigation }: any) {
   if (dangTaiTour) {
     return (
       <View style={styles.dangTai}>
-        <ActivityIndicator size="large" color="#e91e63" />
-        <Text style={styles.dangTaiText}>Đang tải...</Text>
+        <ActivityIndicator size="large" color="#0f172a" />
+        <Text style={styles.dangTaiText}>Đang tải danh sách tour...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {/* Thanh tim kiém */}
-      <View style={styles.searchRow}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={18} color="#f48fb1" style={{ marginRight: 6 }} />
-          <TextInput
-            placeholder="Tên tour, điểm đến..."
-            placeholderTextColor="#f48fb1"
-            value={tuTim}
-            onChangeText={setTuTim}
-            style={styles.searchInput}
-            returnKeyType="search"
-            onSubmitEditing={() => timTour(0)}
-          />
-          {tuTim.length > 0 && (
-            <TouchableOpacity onPress={() => { setTuTim(''); }}>
-              <Ionicons name="close-circle" size={18} color="#f48fb1" />
-            </TouchableOpacity>
-          )}
+      <View style={styles.maxWrap}>
+        {/* Thanh tìm kiếm */}
+        <View style={styles.searchRow}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={18} color="#64748b" style={{ marginRight: 6 }} />
+            <TextInput
+              placeholder="Tìm tên tour, điểm đến..."
+              placeholderTextColor="#94a3b8"
+              value={tuTim}
+              onChangeText={setTuTim}
+              style={styles.searchInput}
+              returnKeyType="search"
+              onSubmitEditing={() => timTour(0)}
+            />
+            {tuTim.length > 0 && (
+              <TouchableOpacity onPress={() => setTuTim('')}>
+                <Ionicons name="close-circle" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            style={[styles.filterBtn, showFilter && styles.filterBtnActive]}
+            onPress={() => setShowFilter((v) => !v)}
+          >
+            <Ionicons name="options-outline" size={20} color={showFilter ? '#ffffff' : '#0f172a'} />
+          </TouchableOpacity>
         </View>
-        {/* nút mở tìm sâu */}
-        <TouchableOpacity
-          style={[styles.filterBtn, showFilter && styles.filterBtnActive]}
-          onPress={() => setShowFilter(v => !v)}
-        >
-          <Ionicons name="options" size={20} color={showFilter ? '#fff' : '#e91e63'} />
-        </TouchableOpacity>
-      </View>
 
-      {/* tìm chuyên sâu */}
-      {showFilter && (
-        <View style={styles.filterPanel}>
-          {/* Loại tour */}
-          <View style={styles.filterLabel}>
-            <Ionicons name="pricetag-outline" size={15} color="#c2185b" />
-            <Text style={styles.filterLabelText}>Loại tour</Text>
-          </View>
-          <View style={styles.pickerBox}>
-            <Picker
-              selectedValue={maLoaiTour}
-              onValueChange={(v) => setMaLoaiTour(v != null ? Number(v) : null)}
-              style={{ color: '#c2185b' }}
-            >
-              <Picker.Item label="Tất cả loại tour" value={null} />
-              {dsLoaiTour?.map((lt) => (
-                <Picker.Item key={lt.maLoaiTour} label={lt.tenLoaiTour} value={lt.maLoaiTour} />
-              ))}
-            </Picker>
-          </View>
-
-          {/* Giá */}
-          <View style={styles.filterLabel}>
-            <Ionicons name="cash-outline" size={15} color="#c2185b" />
-            <Text style={styles.filterLabelText}>Khoảng giá (VNĐ)</Text>
-          </View>
-          <View style={styles.hang}>
-            <TextInput
-              placeholder="Từ..."
-              placeholderTextColor="#f48fb1"
-              value={giaMin}
-              onChangeText={(t) => setGiaMin(t.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              style={[styles.input, styles.nua]}
-            />
-            <TextInput
-              placeholder="Đến..."
-              placeholderTextColor="#f48fb1"
-              value={giaMax}
-              onChangeText={(t) => setGiaMax(t.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              style={[styles.input, styles.nua]}
-            />
-          </View>
-
-          {/* Ngày */}
-          <View style={styles.filterLabel}>
-            <Ionicons name="calendar-outline" size={15} color="#c2185b" />
-            <Text style={styles.filterLabelText}>Ngày khởi hành</Text>
-          </View>
-          <View style={styles.hang}>
-            <TextInput
-              placeholder="Từ (2026-12-01)"
-              placeholderTextColor="#f48fb1"
-              value={ngayKH}
-              onChangeText={setNgayKH}
-              style={[styles.input, styles.nua]}
-            />
-            <TextInput
-              placeholder="Đến (2026-12-31)"
-              placeholderTextColor="#f48fb1"
-              value={ngayKT}
-              onChangeText={setNgayKT}
-              style={[styles.input, styles.nua]}
-            />
-          </View>
-
-          {/* Nút lọc / xóa */}
-          <View style={styles.hang}>
-            <TouchableOpacity style={styles.nutLoc} onPress={() => { timTour(0); setShowFilter(false); }}>
-              <Ionicons name="search" size={16} color="#fff" style={{ marginRight: 6 }} />
-              <Text style={styles.chuNutLoc}>Lọc kết quả</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.nutXoa} onPress={() => { xoaLoc(); setShowFilter(false); }}>
-              <Ionicons name="refresh" size={16} color="#c2185b" style={{ marginRight: 6 }} />
-              <Text style={styles.chuNutXoa}>Xóa lọc</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* Danh sách tour */}
-      {dsTour.length === 0 ? (
-        <View style={styles.empty}>
-          <Ionicons name="search-outline" size={56} color="#f48fb1" />
-          <Text style={styles.khongCo}>Không tìm thấy tour nào!</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={dsTour}
-          renderItem={({ item }) => (
-            <TourItem
-              tour={item}
-              onPress={() => navigation.navigate('Detail', { maTour: item.maTour })}
-              onAddToCart={() =>
-                Alert.alert('Giỏ hàng', `Đã thêm "${item.tenTour}" vào giỏ hàng!`)
-              }
-            />
-          )}
-          keyExtractor={(item) => String(item.maTour)}
-          contentContainerStyle={{ paddingBottom: 20 }}
-          ListHeaderComponent={
-            <View style={styles.listHeader}>
-              <Ionicons name="map-outline" size={18} color="#c2185b" />
-              <Text style={styles.tieuDe}>Danh sách tour ({dsTour.length})</Text>
+        {/* Chip hiển thị loại tour đang lọc */}
+        {activeCategoryName && (
+          <View style={styles.activeFilterRow}>
+            <View style={styles.activeFilterChip}>
+              <Text style={styles.activeFilterText}>
+                Loại tour: {activeCategoryName.tenLoai || activeCategoryName.tenLoaiTour}
+              </Text>
+              <TouchableOpacity onPress={xoaLoc}>
+                <Ionicons name="close-circle" size={16} color="#0f172a" />
+              </TouchableOpacity>
             </View>
-          }
-          ListFooterComponent={
-            tongSoTrang > 1 ? (
-              <View style={styles.phanTrang}>{dsNutTrang}</View>
-            ) : undefined
-          }
-        />
-      )}
+          </View>
+        )}
+
+        {/* Bộ lọc nâng cao */}
+        {showFilter && (
+          <View style={styles.filterPanel}>
+            <View style={styles.filterLabel}>
+              <Ionicons name="pricetag-outline" size={15} color="#0f172a" />
+              <Text style={styles.filterLabelText}>Loại tour</Text>
+            </View>
+            <View style={styles.pickerBox}>
+              <Picker
+                selectedValue={maLoaiTour}
+                onValueChange={(v) => setMaLoaiTour(v != null ? Number(v) : null)}
+                style={{ color: '#0f172a' }}
+              >
+                <Picker.Item label="Tất cả loại tour" value={null} />
+                {dsLoaiTour?.map((lt, idx) => {
+                  const id = lt.maLoai ?? lt.maLoaiTour ?? idx;
+                  const label = lt.tenLoai || lt.tenLoaiTour || 'Loại tour';
+                  return <Picker.Item key={id} label={label} value={id} />;
+                })}
+              </Picker>
+            </View>
+
+            <View style={styles.filterLabel}>
+              <Ionicons name="cash-outline" size={15} color="#0f172a" />
+              <Text style={styles.filterLabelText}>Khoảng giá (VNĐ)</Text>
+            </View>
+            <View style={styles.hang}>
+              <TextInput
+                placeholder="Từ..."
+                placeholderTextColor="#94a3b8"
+                value={giaMin}
+                onChangeText={(t) => setGiaMin(t.replace(/[^0-9]/g, ''))}
+                keyboardType="numeric"
+                style={[styles.input, styles.nua]}
+              />
+              <TextInput
+                placeholder="Đến..."
+                placeholderTextColor="#94a3b8"
+                value={giaMax}
+                onChangeText={(t) => setGiaMax(t.replace(/[^0-9]/g, ''))}
+                keyboardType="numeric"
+                style={[styles.input, styles.nua]}
+              />
+            </View>
+
+            <View style={styles.filterLabel}>
+              <Ionicons name="calendar-outline" size={15} color="#0f172a" />
+              <Text style={styles.filterLabelText}>Ngày khởi hành</Text>
+            </View>
+            <View style={styles.hang}>
+              <View style={styles.nua}>
+                <DatePickerField
+                  value={ngayKH}
+                  onChange={setNgayKH}
+                  placeholder="Từ ngày"
+                  minYear={2024}
+                  maxYear={2030}
+                />
+              </View>
+              <View style={styles.nua}>
+                <DatePickerField
+                  value={ngayKT}
+                  onChange={setNgayKT}
+                  placeholder="Đến ngày"
+                  minYear={2024}
+                  maxYear={2030}
+                />
+              </View>
+            </View>
+
+            <View style={[styles.hang, { marginTop: 6 }]}>
+              <TouchableOpacity
+                style={styles.nutLoc}
+                onPress={() => {
+                  timTour(0);
+                  setShowFilter(false);
+                }}
+              >
+                <Ionicons name="search" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                <Text style={styles.chuNutLoc}>Lọc kết quả</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.nutXoa}
+                onPress={() => {
+                  xoaLoc();
+                  setShowFilter(false);
+                }}
+              >
+                <Ionicons name="refresh" size={16} color="#0f172a" style={{ marginRight: 6 }} />
+                <Text style={styles.chuNutXoa}>Xóa lọc</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* Danh sách tour */}
+        {dsTour.length === 0 ? (
+          <View style={styles.empty}>
+            <Ionicons name="search-outline" size={52} color="#cbd5e1" />
+            <Text style={styles.khongCo}>Không tìm thấy tour phù hợp!</Text>
+            <TouchableOpacity style={styles.resetBtn} onPress={xoaLoc}>
+              <Text style={styles.resetBtnText}>Xem tất cả tour</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <FlatList
+            data={dsTour}
+            renderItem={({ item }) => (
+              <TourItem
+                tour={item}
+                onPress={() => navigation.navigate('Detail', { maTour: item.maTour })}
+              />
+            )}
+            keyExtractor={(item) => String(item.maTour)}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            ListHeaderComponent={
+              <View style={styles.listHeader}>
+                <Ionicons name="map-outline" size={18} color="#0f172a" />
+                <Text style={styles.tieuDe}>Danh sách tour ({dsTour.length})</Text>
+              </View>
+            }
+            ListFooterComponent={
+              tongSoTrang > 1 ? <View style={styles.phanTrang}>{dsNutTrang}</View> : undefined
+            }
+          />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff0f4', paddingTop: 10 },
+  container: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+    paddingTop: 10,
+    alignItems: 'center',
+  },
+  maxWrap: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 960,
+  },
   dangTai: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#fff0f4',
+    backgroundColor: '#f8fafc',
   },
-  dangTaiText: { color: '#c2185b', fontSize: 14 },
+  dangTaiText: { color: '#475569', fontSize: 14 },
 
   /* Search */
   searchRow: {
@@ -272,53 +340,68 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     gap: 8,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
     paddingHorizontal: 14,
     paddingVertical: 2,
-    borderRadius: 25,
-    borderWidth: 1.5,
-    borderColor: '#f48fb1',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
   },
   searchInput: {
     flex: 1,
     paddingVertical: 9,
-    color: '#1a1a1a',
+    color: '#0f172a',
     fontSize: 14,
   },
   filterBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: '#fce4ec',
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#f48fb1',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
   },
   filterBtnActive: {
-    backgroundColor: '#e91e63',
-    borderColor: '#e91e63',
+    backgroundColor: '#0f172a',
+    borderColor: '#0f172a',
+  },
+  activeFilterRow: {
+    paddingHorizontal: 12,
+    marginBottom: 4,
+    flexDirection: 'row',
+  },
+  activeFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#e2e8f0',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  activeFilterText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#0f172a',
   },
 
   /* Filter panel */
   filterPanel: {
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
     marginHorizontal: 12,
-    borderRadius: 16,
+    borderRadius: 14,
     padding: 14,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#fce4ec',
-    shadowColor: '#e91e63',
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: '#e2e8f0',
     gap: 6,
   },
   filterLabel: {
@@ -330,13 +413,13 @@ const styles = StyleSheet.create({
   filterLabelText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#c2185b',
+    color: '#334155',
   },
   pickerBox: {
-    backgroundColor: '#fff0f4',
+    backgroundColor: '#f8fafc',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#f48fb1',
+    borderColor: '#cbd5e1',
     overflow: 'hidden',
   },
   hang: {
@@ -344,66 +427,76 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   input: {
-    backgroundColor: '#fff0f4',
+    backgroundColor: '#ffffff',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#f48fb1',
-    color: '#1a1a1a',
-    fontSize: 13,
+    borderColor: '#cbd5e1',
+    color: '#0f172a',
+    fontSize: 13.5,
   },
   nua: { flex: 1 },
   nutLoc: {
     flex: 1,
-    backgroundColor: '#e91e63',
+    backgroundColor: '#0f172a',
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 11,
-    borderRadius: 25,
-    shadowColor: '#e91e63',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 3,
+    borderRadius: 10,
   },
-  chuNutLoc: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  chuNutLoc: { color: '#ffffff', fontWeight: '700', fontSize: 14 },
   nutXoa: {
     flex: 1,
-    backgroundColor: '#fce4ec',
+    backgroundColor: '#f1f5f9',
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 11,
-    borderRadius: 25,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#f48fb1',
+    borderColor: '#cbd5e1',
   },
-  chuNutXoa: { color: '#c2185b', fontWeight: '700', fontSize: 14 },
+  chuNutXoa: { color: '#0f172a', fontWeight: '700', fontSize: 14 },
 
   /* List */
   listHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   tieuDe: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#c2185b',
+    color: '#0f172a',
   },
   empty: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
+    padding: 24,
   },
   khongCo: {
     textAlign: 'center',
     fontSize: 15,
-    color: '#c2185b',
+    color: '#475569',
     fontWeight: '600',
+  },
+  resetBtn: {
+    marginTop: 4,
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  resetBtnText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 13.5,
   },
 
   /* Phân trang */
@@ -417,21 +510,21 @@ const styles = StyleSheet.create({
   nutTrang: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#fce4ec',
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#f48fb1',
+    borderColor: '#cbd5e1',
   },
   nutTrangActive: {
-    backgroundColor: '#e91e63',
-    borderColor: '#e91e63',
+    backgroundColor: '#0f172a',
+    borderColor: '#0f172a',
   },
   nutTrangText: {
-    color: '#c2185b',
+    color: '#334155',
     fontWeight: '700',
   },
   nutTrangTextActive: {
-    color: '#fff',
+    color: '#ffffff',
   },
 });
 

@@ -1,94 +1,232 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  ScrollView,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { apiDangKy } from '../api/authApi';
+import { parseAdminError } from '../utils/adminUtils';
+import DatePickerField from '../components/common/DatePickerField';
 
 export default function RegisterScreen({ navigation }: any) {
   const [form, setForm] = useState({
-    hoTen: '', email: '', matKhau: '', soDienThoai: '', ngaySinh: '', cccdHoChieu: ''
+    hoTen: '',
+    email: '',
+    matKhau: '',
+    soDienThoai: '',
+    ngaySinh: '',
+    cccdHoChieu: '',
   });
   const [loading, setLoading] = useState(false);
-  // State lưu lỗi của từng ô
-  const [errors, setErrors] = useState<any>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [generalError, setGeneralError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
-  const handleChange = (key: string, value: string) => {
-    setForm({ ...form, [key]: value });
-    // Xóa lỗi của ô đó khi user bắt đầu gõ lại
-    setErrors({ ...errors, [key]: '' });
-  };
-
-  const validateForm = () => {
-    let loiMoi: any = {};
-    if (!form.hoTen.trim()) loiMoi.hoTen = 'Họ tên không được để trống';
-    if (!form.email.trim()) loiMoi.email = 'Email không được để trống';
-    else if (!/\S+@\S+\.\S+/.test(form.email)) loiMoi.email = 'Email không hợp lệ';
-    if (!form.matKhau) loiMoi.matKhau = 'Mật khẩu không được để trống';
-    else if (form.matKhau.length < 6) loiMoi.matKhau = 'Mật khẩu phải từ 6 ký tự';
-    if (!form.soDienThoai.trim()) loiMoi.soDienThoai = 'Số điện thoại không được để trống';
-    if (!form.ngaySinh.trim()) loiMoi.ngaySinh = 'Ngày sinh không được để trống';
-    if (!form.cccdHoChieu.trim()) loiMoi.cccdHoChieu = 'CCCD không được để trống';
-
-    setErrors(loiMoi);
-    return Object.keys(loiMoi).length === 0; // Trả về true nếu không có lỗi
+  const handleChange = (key: keyof typeof form, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => ({ ...prev, [key]: '' }));
+    }
   };
 
   const xuLyDangKy = async () => {
-    if (!validateForm()) return; // Có lỗi thì dừng lại
-
+    setGeneralError('');
+    setFieldErrors({});
+    setSuccessMsg('');
     setLoading(true);
     try {
-      await apiDangKy(form);
-      alert('Đăng ký thành công!'); // Tạm dùng alert của trình duyệt cho thành công
-      navigation.goBack();
+      await apiDangKy({
+        hoTen: form.hoTen.trim(),
+        email: form.email.trim(),
+        matKhau: form.matKhau,
+        soDienThoai: form.soDienThoai.trim(),
+        ngaySinh: form.ngaySinh.trim(),
+        cccdHoChieu: form.cccdHoChieu.trim(),
+      });
+      setSuccessMsg('Đăng ký thành công! Đang chuyển về trang đăng nhập...');
+      setTimeout(() => navigation.goBack(), 1200);
     } catch (error: any) {
-      // Lỗi từ Backend (VD: Số điện thoại đã tồn tại)
-      setErrors({ ...errors, backend: error.message });
+      const parsed = parseAdminError(error, 'Đăng ký thất bại, vui lòng kiểm tra lại.');
+      setFieldErrors(parsed.fieldErrors);
+      setGeneralError(parsed.message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Đăng Ký</Text>
+    <ScrollView contentContainerStyle={styles.page}>
+      <View style={styles.card}>
+        <View style={styles.iconCircle}>
+          <Ionicons name="person-add-outline" size={24} color="#0f172a" />
+        </View>
+        <Text style={styles.title}>Tạo tài khoản</Text>
+        <Text style={styles.subtitle}>Điền thông tin để bắt đầu đặt tour</Text>
 
-      {errors.backend && <Text style={styles.loiBackend}>⚠ {errors.backend}</Text>}
+        {generalError ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorBannerText}>{generalError}</Text>
+          </View>
+        ) : null}
 
-      <TextInput style={[styles.input, errors.hoTen && styles.inputLoi]} placeholder="Họ và tên" onChangeText={(t) => handleChange('hoTen', t)} />
-      {errors.hoTen && <Text style={styles.textLoi}>{errors.hoTen}</Text>}
+        {successMsg ? (
+          <View style={styles.successBanner}>
+            <Text style={styles.successBannerText}>{successMsg}</Text>
+          </View>
+        ) : null}
 
-      <TextInput style={[styles.input, errors.email && styles.inputLoi]} placeholder="Email" onChangeText={(t) => handleChange('email', t)} keyboardType="email-address" autoCapitalize="none" />
-      {errors.email && <Text style={styles.textLoi}>{errors.email}</Text>}
+        <Text style={styles.label}>Họ và tên *</Text>
+        <TextInput
+          style={[styles.input, fieldErrors.hoTen && styles.inputErr]}
+          placeholder="Nguyễn Văn A"
+          value={form.hoTen}
+          onChangeText={(t) => handleChange('hoTen', t)}
+        />
+        {fieldErrors.hoTen ? <Text style={styles.fieldErr}>{fieldErrors.hoTen}</Text> : null}
 
-      <TextInput style={[styles.input, errors.matKhau && styles.inputLoi]} placeholder="Mật khẩu (từ 6 ký tự)" onChangeText={(t) => handleChange('matKhau', t)} secureTextEntry />
-      {errors.matKhau && <Text style={styles.textLoi}>{errors.matKhau}</Text>}
+        <Text style={styles.label}>Email *</Text>
+        <TextInput
+          style={[styles.input, fieldErrors.email && styles.inputErr]}
+          placeholder="example@email.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          value={form.email}
+          onChangeText={(t) => handleChange('email', t)}
+        />
+        {fieldErrors.email ? <Text style={styles.fieldErr}>{fieldErrors.email}</Text> : null}
 
-      <TextInput style={[styles.input, errors.soDienThoai && styles.inputLoi]} placeholder="Số điện thoại" onChangeText={(t) => handleChange('soDienThoai', t)} keyboardType="phone-pad" />
-      {errors.soDienThoai && <Text style={styles.textLoi}>{errors.soDienThoai}</Text>}
+        <Text style={styles.label}>Mật khẩu (tối thiểu 8 ký tự) *</Text>
+        <TextInput
+          style={[styles.input, fieldErrors.matKhau && styles.inputErr]}
+          placeholder="Nhập mật khẩu (từ 8 ký tự)"
+          secureTextEntry
+          value={form.matKhau}
+          onChangeText={(t) => handleChange('matKhau', t)}
+        />
+        {fieldErrors.matKhau ? <Text style={styles.fieldErr}>{fieldErrors.matKhau}</Text> : null}
 
-      <TextInput style={[styles.input, errors.ngaySinh && styles.inputLoi]} placeholder="Ngày sinh (VD: 2000-12-31)" onChangeText={(t) => handleChange('ngaySinh', t)} />
-      {errors.ngaySinh && <Text style={styles.textLoi}>{errors.ngaySinh}</Text>}
+        <Text style={styles.label}>Số điện thoại *</Text>
+        <TextInput
+          style={[styles.input, fieldErrors.soDienThoai && styles.inputErr]}
+          placeholder="0901234567"
+          keyboardType="phone-pad"
+          value={form.soDienThoai}
+          onChangeText={(t) => handleChange('soDienThoai', t)}
+        />
+        {fieldErrors.soDienThoai ? <Text style={styles.fieldErr}>{fieldErrors.soDienThoai}</Text> : null}
 
-      <TextInput style={[styles.input, errors.cccdHoChieu && styles.inputLoi]} placeholder="Số CCCD / Hộ chiếu" onChangeText={(t) => handleChange('cccdHoChieu', t)} />
-      {errors.cccdHoChieu && <Text style={styles.textLoi}>{errors.cccdHoChieu}</Text>}
+        <Text style={styles.label}>Ngày sinh (từ 18 tuổi) *</Text>
+        <DatePickerField
+          value={form.ngaySinh}
+          onChange={(t) => handleChange('ngaySinh', t)}
+          placeholder="Chọn ngày sinh"
+          hasError={Boolean(fieldErrors.ngaySinh)}
+          maxYear={new Date().getFullYear()}
+        />
+        {fieldErrors.ngaySinh ? <Text style={styles.fieldErr}>{fieldErrors.ngaySinh}</Text> : null}
 
-      <TouchableOpacity style={styles.btn} onPress={xuLyDangKy} disabled={loading}>
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>ĐĂNG KÝ</Text>}
-      </TouchableOpacity>
+        <Text style={styles.label}>CCCD / Hộ chiếu *</Text>
+        <TextInput
+          style={[styles.input, fieldErrors.cccdHoChieu && styles.inputErr]}
+          placeholder="12 số CCCD hoặc hộ chiếu"
+          value={form.cccdHoChieu}
+          onChangeText={(t) => handleChange('cccdHoChieu', t)}
+        />
+        {fieldErrors.cccdHoChieu ? <Text style={styles.fieldErr}>{fieldErrors.cccdHoChieu}</Text> : null}
 
-      <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
-        <Text style={{ textAlign: 'center', color: '#1976d2' }}>Đã có tài khoản? Quay lại đăng nhập</Text>
-      </TouchableOpacity>
+        <TouchableOpacity style={styles.btn} onPress={xuLyDangKy} disabled={loading}>
+          {loading ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <Text style={styles.btnText}>Đăng ký</Text>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.footerLink}>
+          <Text style={styles.footerText}>
+            Đã có tài khoản? <Text style={styles.footerAccent}>Quay lại đăng nhập</Text>
+          </Text>
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: 'center', padding: 20, backgroundColor: '#fff' },
-  title: { fontSize: 26, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#1976d2' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 4, fontSize: 16 },
-  inputLoi: { borderColor: 'red' }, // Viền đỏ nếu có lỗi
-  textLoi: { color: 'red', fontSize: 12, marginBottom: 10, marginLeft: 4 }, // Text lỗi đỏ dưới input
-  loiBackend: { color: 'red', textAlign: 'center', marginBottom: 15, fontWeight: 'bold' },
-  btn: { backgroundColor: '#1976d2', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 10 },
-  btnText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  page: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#f8fafc',
+  },
+  card: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    padding: 24,
+  },
+  iconCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginBottom: 10,
+  },
+  title: { fontSize: 22, fontWeight: '700', textAlign: 'center', color: '#0f172a' },
+  subtitle: { fontSize: 13.5, color: '#64748b', textAlign: 'center', marginTop: 4, marginBottom: 14 },
+  errorBanner: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
+  },
+  errorBannerText: { color: '#991b1b', fontSize: 13, textAlign: 'center' },
+  successBanner: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 10,
+  },
+  successBannerText: { color: '#166534', fontSize: 13, textAlign: 'center' },
+  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 8, marginBottom: 4 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    fontSize: 14,
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+  },
+  inputErr: { borderColor: '#dc2626' },
+  fieldErr: { color: '#dc2626', fontSize: 12, marginTop: 3 },
+  btn: {
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: '#0f172a',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  btnText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  footerLink: { marginTop: 14, alignItems: 'center' },
+  footerText: { fontSize: 13.5, color: '#64748b' },
+  footerAccent: { color: '#2563eb', fontWeight: '600' },
 });

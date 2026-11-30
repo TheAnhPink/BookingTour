@@ -10,6 +10,7 @@ const API_BASE_URL =
 const axiosClient = axios.create({
     baseURL: API_BASE_URL,
     headers: { 'Content-Type': 'application/json' },
+    withCredentials: true,
 });
 
 // Tự động đính kèm JWT từ localStorage vào mọi request gửi lên Backend

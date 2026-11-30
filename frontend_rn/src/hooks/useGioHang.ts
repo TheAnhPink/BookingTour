@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiLayGioHang, apiThemVaoGio, apiCapNhatSoLuong, apiXoaKhoiGio } from '../api/gioHangApi';
+import {
+  apiLayGioHang,
+  apiThemVaoGio,
+  apiCapNhatSoLuong,
+  apiXoaKhoiGio,
+  apiXoaSachGio,
+} from '../api/gioHangApi';
 
 export const useGioHang = () => {
   return useQuery({
@@ -13,7 +19,7 @@ export const useThemVaoGio = () => {
   return useMutation({
     mutationFn: (data: any) => apiThemVaoGio(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['gioHang'] }); // Tự động load lại giỏ
+      queryClient.invalidateQueries({ queryKey: ['gioHang'] });
     },
   });
 };
@@ -33,6 +39,16 @@ export const useXoaKhoiGio = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (maLichKhoiHanh: number) => apiXoaKhoiGio(maLichKhoiHanh),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gioHang'] });
+    },
+  });
+};
+
+export const useXoaSachGio = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: apiXoaSachGio,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gioHang'] });
     },

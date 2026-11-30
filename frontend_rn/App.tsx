@@ -8,6 +8,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainer } from '@react-navigation/native';
 
 import MainTabs from './src/navigation/MainTabs';
+import AdminTabs from './src/navigation/AdminTabs';
 import DetailScreen from './src/screens/DetailScreen';
 import CartScreen from './src/screens/CartScreen';
 import CartButton from './src/components/CartButton';
@@ -16,14 +17,28 @@ import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import CheckoutScreen from './src/screens/CheckoutScreen';
 
+export type TabParamList = {
+  Home: undefined;
+  List: { tenTim?: string; maLoaiTim?: number } | undefined;
+  Account: undefined;
+};
+
 export type RootStackParamList = {
   MainTabs: undefined;
+  AdminTabs: undefined;
   Detail: { maTour: number };
   Cart: undefined;
   Login: undefined;
   Register: undefined;
   Checkout: {
     maLichKhoiHanh?: number;
+    maTour?: number;
+    tenTour?: string;
+    ngayKhoiHanh?: string;
+    soChoConLai?: number;
+    giaNguoiLon?: number;
+    giaTreEm?: number;
+    giaEmBe?: number;
     soLuongNguoiLon?: number;
     soLuongTreEm?: number;
     soLuongEmBe?: number;
@@ -53,12 +68,12 @@ export default function App() {
                 component={DetailScreen}
                 options={{
                   headerRight: () => <CartButton />,
-                  headerStyle: { backgroundColor: '#fff' },
-                  headerTintColor: '#c2185b',
+                  headerStyle: { backgroundColor: '#ffffff' },
+                  headerTintColor: '#0f172a',
                   headerTitle: 'Chi tiết tour',
                   headerTitleStyle: {
                     fontWeight: '800',
-                    color: '#ad1457',
+                    color: '#0f172a',
                   },
                 }}
               />
@@ -75,7 +90,7 @@ export default function App() {
                 component={LoginScreen}
                 options={{
                   title: 'Đăng nhập',
-                  headerTintColor: '#c2185b',
+                  headerTintColor: '#0f172a',
                 }}
               />
 
@@ -84,7 +99,7 @@ export default function App() {
                 component={RegisterScreen}
                 options={{
                   title: 'Tạo tài khoản',
-                  headerTintColor: '#c2185b',
+                  headerTintColor: '#0f172a',
                 }}
               />
 
@@ -92,6 +107,13 @@ export default function App() {
               <Stack.Screen
                 name="Checkout"
                 component={CheckoutScreen}
+                options={{ headerShown: false }}
+              />
+
+              {/* Khu vực quản trị Admin */}
+              <Stack.Screen
+                name="AdminTabs"
+                component={AdminTabs}
                 options={{ headerShown: false }}
               />
             </Stack.Navigator>

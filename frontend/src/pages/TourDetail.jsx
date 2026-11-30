@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ShoppingCart, X } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
+import { useThemVaoGio } from '../hooks/useGioHang';
 import '../styles/tourDetail.css';
 
 // Các hàm format
@@ -21,6 +23,41 @@ export default function TourDetail() {
     // State cho Reviews
     const [reviews, setReviews] = useState([]);
     const [loadingReviews, setLoadingReviews] = useState(true);
+
+    // State thêm vào giỏ hàng
+    const themVaoGioMut = useThemVaoGio();
+    const [cartModalLich, setCartModalLich] = useState(null);
+    const [slNL, setSlNL] = useState(1);
+    const [slTE, setSlTE] = useState(0);
+    const [slEB, setSlEB] = useState(0);
+    const [cartNotice, setCartNotice] = useState(null);
+    const [cartModalErr, setCartModalErr] = useState('');
+
+    const openAddCartModal = (lich) => {
+        setCartModalLich(lich);
+        setSlNL(1);
+        setSlTE(0);
+        setSlEB(0);
+        setCartModalErr('');
+    };
+
+    const handleConfirmAddCart = async () => {
+        if (!cartModalLich) return;
+        setCartModalErr('');
+        try {
+            await themVaoGioMut.mutateAsync({
+                maLichKhoiHanh: cartModalLich.maLichKH,
+                soLuongNguoiLon: slNL,
+                soLuongTreEm: slTE,
+                soLuongEmBe: slEB,
+            });
+            setCartModalLich(null);
+            setCartNotice('Đã thêm tour vào giỏ hàng thành công!');
+            setTimeout(() => setCartNotice(null), 5000);
+        } catch (err) {
+            setCartModalErr(err?.response?.data?.message || 'Không thể thêm vào giỏ hàng.');
+        }
+    };
 
     useEffect(() => {
         if (!maTour) {
@@ -235,6 +272,27 @@ export default function TourDetail() {
                 {/* 8. TOUR DATES & PRICING */}
                 <section className="detail-section">
                     <h2>Tour Dates & Pricing</h2>
+                    {cartNotice && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '10px 14px',
+                                marginBottom: 14,
+                                borderRadius: 8,
+                                background: '#f0fdf4',
+                                border: '1px solid #bbf7d0',
+                                color: '#166534',
+                                fontSize: 14,
+                            }}
+                        >
+                            <span>{cartNotice}</span>
+                            <Link to="/cart" style={{ color: '#15803d', fontWeight: 700, textDecoration: 'underline' }}>
+                                Xem giỏ hàng →
+                            </Link>
+                        </div>
+                    )}
                     <div className="tour-dates-table-wrapper">
                         <table className="tour-dates-table">
                             <thead>
@@ -263,13 +321,38 @@ export default function TourDetail() {
                                                 </td>
                                                 <td className="fw-bold text-primary">{formatVND(tour.giaNguoiLon)}</td>
                                                 <td>
-                                                    <button 
-                                                        className="btn-book-table" 
-                                                        disabled={!conCho}
-                                                        onClick={() => navigate(`/booking/${maTour}?maLichKH=${l.maLichKH}`)}
-                                                    >
-                                                        Book Now
-                                                    </button>
+                                                    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                                                        <button
+                                                            type="button"
+                                                            disabled={!conCho}
+                                                            onClick={() => openAddCartModal(l)}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: 5,
+                                                                padding: '8px 12px',
+                                                                borderRadius: 6,
+                                                                border: '1px solid #cbd5e1',
+                                                                background: '#ffffff',
+                                                                color: '#0f172a',
+                                                                fontWeight: 600,
+                                                                fontSize: 13,
+                                                                cursor: conCho ? 'pointer' : 'not-allowed',
+                                                                opacity: conCho ? 1 : 0.5,
+                                                                whiteSpace: 'nowrap',
+                                                            }}
+                                                        >
+                                                            <ShoppingCart size={14} />
+                                                            <span>Thêm giỏ</span>
+                                                        </button>
+                                                        <button
+                                                            className="btn-book-table"
+                                                            disabled={!conCho}
+                                                            onClick={() => navigate(`/booking/${maTour}?maLichKH=${l.maLichKH}`)}
+                                                        >
+                                                            Book Now
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -375,6 +458,165 @@ export default function TourDetail() {
                 </section>
 
             </div>
+            {/* Modal chọn số lượng khách khi thêm vào giỏ */}
+            {cartModalLich && (
+                <div
+                    onClick={() => setCartModalLich(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.5)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 16,
+                        zIndex: 1200,
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: 420,
+                            background: '#ffffff',
+                            borderRadius: 12,
+                            padding: 20,
+                            boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)',
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <h3 style={{ margin: 0, fontSize: 17, color: '#0f172a' }}>Thêm tour vào giỏ hàng</h3>
+                            <button
+                                type="button"
+                                onClick={() => setCartModalLich(null)}
+                                style={{
+                                    border: '1px solid #e2e8f0',
+                                    background: '#f8fafc',
+                                    borderRadius: 8,
+                                    width: 30,
+                                    height: 30,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div style={{ fontSize: 13.5, color: '#475569', marginBottom: 14 }}>
+                            Khởi hành: <strong>{formatDate(cartModalLich.ngayKhoiHanh)}</strong> · Còn{' '}
+                            <strong>{cartModalLich.soChoConLai}</strong> chỗ
+                        </div>
+
+                        {cartModalErr && (
+                            <div
+                                style={{
+                                    padding: '8px 12px',
+                                    marginBottom: 12,
+                                    borderRadius: 8,
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    color: '#991b1b',
+                                    fontSize: 13,
+                                }}
+                            >
+                                {cartModalErr}
+                            </div>
+                        )}
+
+                        {[
+                            { label: 'Người lớn', price: tour.giaNguoiLon, val: slNL, set: setSlNL },
+                            { label: 'Trẻ em', price: tour.giaTreEm, val: slTE, set: setSlTE },
+                            { label: 'Em bé', price: tour.giaEmBe, val: slEB, set: setSlEB },
+                        ].map((row) => (
+                            <div
+                                key={row.label}
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    padding: '8px 0',
+                                    borderBottom: '1px solid #f1f5f9',
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontWeight: 600, fontSize: 14, color: '#0f172a' }}>{row.label}</div>
+                                    <div style={{ fontSize: 12.5, color: '#64748b' }}>{formatVND(row.price)}</div>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => row.set((v) => Math.max(0, v - 1))}
+                                        style={{
+                                            width: 28,
+                                            height: 28,
+                                            borderRadius: 6,
+                                            border: '1px solid #cbd5e1',
+                                            background: '#ffffff',
+                                            cursor: 'pointer',
+                                            fontWeight: 700,
+                                        }}
+                                    >
+                                        -
+                                    </button>
+                                    <strong style={{ minWidth: 20, textAlign: 'center' }}>{row.val}</strong>
+                                    <button
+                                        type="button"
+                                        onClick={() => row.set((v) => v + 1)}
+                                        style={{
+                                            width: 28,
+                                            height: 28,
+                                            borderRadius: 6,
+                                            border: '1px solid #cbd5e1',
+                                            background: '#ffffff',
+                                            cursor: 'pointer',
+                                            fontWeight: 700,
+                                        }}
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+                            <button
+                                type="button"
+                                onClick={() => setCartModalLich(null)}
+                                style={{
+                                    padding: '9px 14px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    background: '#ffffff',
+                                    color: '#334155',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                type="button"
+                                disabled={themVaoGioMut.isPending}
+                                onClick={handleConfirmAddCart}
+                                style={{
+                                    padding: '9px 16px',
+                                    borderRadius: 8,
+                                    border: 'none',
+                                    background: '#0f172a',
+                                    color: '#ffffff',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {themVaoGioMut.isPending ? 'Đang thêm...' : 'Thêm vào giỏ'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

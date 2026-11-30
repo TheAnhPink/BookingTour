@@ -12,6 +12,8 @@ import TourList from './pages/TourList';
 import Deals from './pages/Deals';
 import TourDetail from './pages/TourDetail';
 import BookingPage from './pages/BookingPage';
+import CartPage from './pages/CartPage';
+import AccountPage from './pages/AccountPage';
 import PaymentQrPage from './pages/PaymentQrPage';
 
 // Pages (Travel Styles)
@@ -75,6 +77,8 @@ export default function App() {
                         <Route path="/deals" element={<Deals />} />
                         <Route path="/tour/:maTour" element={<TourDetail />} />
                         <Route path="/booking/:id" element={<BookingPage />} />
+                        <Route path="/cart" element={<CartPage />} />
+                        <Route path="/account" element={<AccountPage />} />
                         <Route path="/payment/:maDonHang" element={<PaymentQrPage />} />
 
                         <Route path="/travel-styles/classic-tours" element={<ClassicTours />} />

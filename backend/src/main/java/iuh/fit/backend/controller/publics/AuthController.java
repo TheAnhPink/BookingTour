@@ -1,5 +1,6 @@
 package iuh.fit.backend.controller.publics;
 
+import iuh.fit.backend.dto.request.CapNhatHoSoRequest;
 import iuh.fit.backend.dto.request.DangKyRequest;
 import iuh.fit.backend.dto.request.DangNhapRequest;
 import iuh.fit.backend.dto.request.DoiMatKhauRequest;
@@ -34,6 +35,11 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<NguoiDungDTO> me() {
         return ResponseEntity.ok(authService.getCurrentUserInfo());
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<NguoiDungDTO> capNhatHoSo(@Valid @RequestBody CapNhatHoSoRequest req) {
+        return ResponseEntity.ok(authService.capNhatHoSo(req));
     }
 
     @PostMapping("/doi-mat-khau")

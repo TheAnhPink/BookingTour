@@ -60,6 +60,7 @@ public class KhuyenMaiImpl implements KhuyenMaiService {
     public List<KhuyenMaiDTO> getActiveDeals() {
         return khuyenMaiRepository.findByTrangThaiTrueAndNgayKetThucAfter(LocalDateTime.now())
                 .stream()
+                .filter(KhuyenMai::kiemTraHieuLuc)
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
