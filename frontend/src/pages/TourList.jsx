@@ -3,12 +3,22 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { tourApi } from '../api/tour/tourApi';
 import '../styles/tour.css';
 
+function extractDaysFromTour(tour) {
+  if (typeof tour?.soNgay === 'number' && !Number.isNaN(tour.soNgay)) {
+    return tour.soNgay;
+  }
+  const match = (tour?.tenTour || '').match(/(\d+)\s*Ngày/i);
+  return match ? parseInt(match[1], 10) : null;
+}
+
 export default function TourList() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const currentPage = parseInt(searchParams.get('trang') || '0', 10);
   const destinationParam = searchParams.get('destination') || '';
   const tenTimParam = searchParams.get('tenTim') || '';
+  const styleParam = searchParams.get('loaiTour') || '';
+  const durationParam = searchParams.get('thoiLuong') || '';
   const giaMinParam = searchParams.get('giaMin') || '';
   const giaMaxParam = searchParams.get('giaMax') || '';
 
@@ -20,6 +30,7 @@ export default function TourList() {
   }, [destinationParam, tenTimParam]);
 
   const [tours, setTours] = useState([]);
+  const [allToursForFacets, setAllToursForFacets] = useState([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [sortBy, setSortBy] = useState('recommended');
@@ -27,6 +38,25 @@ export default function TourList() {
 
   const pageSize = 9;
 
+  // Lấy toàn bộ / mẫu tour để sinh facet bộ lọc đúng theo dữ liệu DB
+  useEffect(() => {
+    tourApi
+      .getTours({ trang: 0, size: 200 })
+      .then((res) => {
+        const data = res?.data || {};
+        const content = Array.isArray(data.content)
+          ? data.content
+          : Array.isArray(data)
+          ? data
+          : [];
+        setAllToursForFacets(content);
+      })
+      .catch(() => {
+        setAllToursForFacets([]);
+      });
+  }, []);
+
+  // Gọi API lấy tour theo trang & bộ lọc
   useEffect(() => {
     setLoading(true);
     tourApi
@@ -60,16 +90,85 @@ export default function TourList() {
       });
   }, [currentPage, effectiveSearchText, giaMinParam, giaMaxParam]);
 
-  const sortedTours = useMemo(() => {
-    const list = [...tours];
+  // Tổng hợp danh sách Điểm đến & Loại tour thật từ dữ liệu DB
+  const destinationFacets = useMemo(() => {
+    const counts = new Map();
+    allToursForFacets.forEach((t) => {
+      const dest = (t.diemDen || '').trim();
+      if (!dest) return;
+      counts.set(dest, (counts.get(dest) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([value, count]) => ({ value, count }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }, [allToursForFacets]);
+
+  const styleFacets = useMemo(() => {
+    const counts = new Map();
+    allToursForFacets.forEach((t) => {
+      const style = (t.tenLoaiTour || '').trim();
+      if (!style) return;
+      counts.set(style, (counts.get(style) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([value, count]) => ({ value, count }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  }, [allToursForFacets]);
+
+  const durationFacets = useMemo(() => {
+    let under7 = 0;
+    let mid7To10 = 0;
+    let over10 = 0;
+    allToursForFacets.forEach((t) => {
+      const days = extractDaysFromTour(t);
+      if (days == null) return;
+      if (days < 7) under7 += 1;
+      else if (days <= 10) mid7To10 += 1;
+      else over10 += 1;
+    });
+    return [
+      { key: 'under7', label: 'Under 7 Days', count: under7 },
+      { key: '7-10', label: '7 - 10 Days', count: mid7To10 },
+      { key: 'over10', label: 'Over 10 Days', count: over10 },
+    ].filter((item) => item.count > 0);
+  }, [allToursForFacets]);
+
+  const filteredAndSortedTours = useMemo(() => {
+    let list = [...tours];
+
+    if (styleParam) {
+      list = list.filter(
+        (t) => (t.tenLoaiTour || '').toLowerCase() === styleParam.toLowerCase()
+      );
+    }
+
+    if (durationParam) {
+      list = list.filter((t) => {
+        const days = extractDaysFromTour(t);
+        if (days == null) return false;
+        if (durationParam === 'under7') return days < 7;
+        if (durationParam === '7-10') return days >= 7 && days <= 10;
+        if (durationParam === 'over10') return days > 10;
+        return true;
+      });
+    }
+
     if (sortBy === 'priceAsc') {
-      return list.sort((a, b) => (a.giaNguoiLon ?? 0) - (b.giaNguoiLon ?? 0));
+      list.sort((a, b) => (a.giaNguoiLon ?? 0) - (b.giaNguoiLon ?? 0));
+    } else if (sortBy === 'priceDesc') {
+      list.sort((a, b) => (b.giaNguoiLon ?? 0) - (a.giaNguoiLon ?? 0));
     }
-    if (sortBy === 'priceDesc') {
-      return list.sort((a, b) => (b.giaNguoiLon ?? 0) - (a.giaNguoiLon ?? 0));
-    }
+
     return list;
-  }, [tours, sortBy]);
+  }, [tours, styleParam, durationParam, sortBy]);
+
+  const hasActiveFilters = Boolean(
+    effectiveSearchText || styleParam || durationParam || giaMinParam || giaMaxParam
+  );
+
+  const handleClearFilters = () => {
+    setSearchParams({});
+  };
 
   const handlePageChange = (pageIndex) => {
     if (pageIndex < 0 || pageIndex >= totalPages) return;
@@ -79,34 +178,57 @@ export default function TourList() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleFilterChange = (key, value, isChecked) => {
+  const handleDestinationToggle = (destValue, isChecked) => {
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('destination');
-
-    if (key === 'tenTim') {
-      if (isChecked) {
-        newParams.set('tenTim', value);
-      } else {
-        newParams.delete('tenTim');
-      }
+    if (isChecked) {
+      newParams.set('tenTim', destValue);
+    } else {
+      newParams.delete('tenTim');
     }
-
-    if (key === 'priceType') {
-      newParams.delete('giaMin');
-      newParams.delete('giaMax');
-      if (value === 'under3000') newParams.set('giaMax', '75000000');
-      if (value === 'over3000') newParams.set('giaMin', '75000000');
-    }
-
     newParams.set('trang', '0');
     setSearchParams(newParams);
   };
 
-  const rangeStart = totalElements === 0 ? 0 : currentPage * pageSize + 1;
+  const handleStyleToggle = (styleValue, isChecked) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (isChecked) {
+      newParams.set('loaiTour', styleValue);
+    } else {
+      newParams.delete('loaiTour');
+    }
+    newParams.set('trang', '0');
+    setSearchParams(newParams);
+  };
+
+  const handleDurationToggle = (durKey, isChecked) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (isChecked) {
+      newParams.set('thoiLuong', durKey);
+    } else {
+      newParams.delete('thoiLuong');
+    }
+    newParams.set('trang', '0');
+    setSearchParams(newParams);
+  };
+
+  const handlePriceChange = (priceType) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.delete('giaMin');
+    newParams.delete('giaMax');
+    if (priceType === 'under3000') newParams.set('giaMax', '75000000');
+    if (priceType === 'over3000') newParams.set('giaMin', '75000000');
+    newParams.set('trang', '0');
+    setSearchParams(newParams);
+  };
+
+  const displayTotal =
+    styleParam || durationParam ? filteredAndSortedTours.length : totalElements;
+  const rangeStart = displayTotal === 0 ? 0 : currentPage * pageSize + 1;
   const rangeEnd =
-    totalElements === 0
+    displayTotal === 0
       ? 0
-      : Math.min(totalElements, currentPage * pageSize + sortedTours.length);
+      : Math.min(displayTotal, currentPage * pageSize + filteredAndSortedTours.length);
 
   const renderPaginationButtons = () => {
     if (totalPages <= 1) return null;
@@ -168,75 +290,150 @@ export default function TourList() {
       </div>
 
       <div className="container tour-layout">
-        {/* CỘT TRÁI: BỘ LỌC */}
+        {/* CỘT TRÁI: FILTER BY DỰA TRÊN DỮ LIỆU DB */}
         <aside className="tour-filters">
-          <h3>Filter By</h3>
-
-          <div className="filter-group">
-            <h4>Destination</h4>
-            {['Europe', 'North America', 'Asia', 'Africa'].map((region) => (
-              <label key={region}>
-                <input
-                  type="checkbox"
-                  checked={effectiveSearchText.toLowerCase() === region.toLowerCase()}
-                  onChange={(e) => handleFilterChange('tenTim', region, e.target.checked)}
-                />{' '}
-                {region}
-              </label>
-            ))}
+          <div className="filter-header-row">
+            <h3>Filter By</h3>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="filter-clear-btn"
+                onClick={handleClearFilters}
+              >
+                Reset
+              </button>
+            )}
           </div>
+
+          {destinationFacets.length > 0 && (
+            <div className="filter-group">
+              <h4>Destination</h4>
+              <div className="filter-options-scroll">
+                {destinationFacets.map((item) => {
+                  const checked =
+                    effectiveSearchText.toLowerCase() === item.value.toLowerCase();
+                  return (
+                    <label
+                      key={item.value}
+                      className={`filter-option ${checked ? 'is-selected' : ''}`}
+                    >
+                      <span className="filter-option-left">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            handleDestinationToggle(item.value, e.target.checked)
+                          }
+                        />
+                        <span>{item.value}</span>
+                      </span>
+                      <span className="filter-count">{item.count}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {styleFacets.length > 0 && (
+            <div className="filter-group">
+              <h4>Tour Style</h4>
+              {styleFacets.map((item) => {
+                const checked =
+                  styleParam.toLowerCase() === item.value.toLowerCase();
+                return (
+                  <label
+                    key={item.value}
+                    className={`filter-option ${checked ? 'is-selected' : ''}`}
+                  >
+                    <span className="filter-option-left">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          handleStyleToggle(item.value, e.target.checked)
+                        }
+                      />
+                      <span>{item.value}</span>
+                    </span>
+                    <span className="filter-count">{item.count}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
 
           <div className="filter-group">
             <h4>Price</h4>
-            <label>
-              <input
-                type="radio"
-                name="price"
-                checked={!giaMinParam && !giaMaxParam}
-                onChange={() => handleFilterChange('priceType', 'all', true)}
-              />{' '}
-              All Prices
+            <label className={`filter-option ${!giaMinParam && !giaMaxParam ? 'is-selected' : ''}`}>
+              <span className="filter-option-left">
+                <input
+                  type="radio"
+                  name="price"
+                  checked={!giaMinParam && !giaMaxParam}
+                  onChange={() => handlePriceChange('all')}
+                />
+                <span>All Prices</span>
+              </span>
             </label>
-            <label>
-              <input
-                type="radio"
-                name="price"
-                checked={giaMaxParam === '75000000'}
-                onChange={() => handleFilterChange('priceType', 'under3000', true)}
-              />{' '}
-              Under $3,000
+            <label className={`filter-option ${giaMaxParam === '75000000' ? 'is-selected' : ''}`}>
+              <span className="filter-option-left">
+                <input
+                  type="radio"
+                  name="price"
+                  checked={giaMaxParam === '75000000'}
+                  onChange={() => handlePriceChange('under3000')}
+                />
+                <span>Under 75.000.000 đ</span>
+              </span>
             </label>
-            <label>
-              <input
-                type="radio"
-                name="price"
-                checked={giaMinParam === '75000000'}
-                onChange={() => handleFilterChange('priceType', 'over3000', true)}
-              />{' '}
-              $3,000 &amp; Above
+            <label className={`filter-option ${giaMinParam === '75000000' ? 'is-selected' : ''}`}>
+              <span className="filter-option-left">
+                <input
+                  type="radio"
+                  name="price"
+                  checked={giaMinParam === '75000000'}
+                  onChange={() => handlePriceChange('over3000')}
+                />
+                <span>From 75.000.000 đ</span>
+              </span>
             </label>
           </div>
 
-          <div className="filter-group">
-            <h4>Duration</h4>
-            <label>
-              <input type="checkbox" /> Under 7 Days
-            </label>
-            <label>
-              <input type="checkbox" /> 7 - 10 Days
-            </label>
-            <label>
-              <input type="checkbox" /> Over 10 Days
-            </label>
-          </div>
+          {durationFacets.length > 0 && (
+            <div className="filter-group">
+              <h4>Duration</h4>
+              {durationFacets.map((item) => {
+                const checked = durationParam === item.key;
+                return (
+                  <label
+                    key={item.key}
+                    className={`filter-option ${checked ? 'is-selected' : ''}`}
+                  >
+                    <span className="filter-option-left">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          handleDurationToggle(item.key, e.target.checked)
+                        }
+                      />
+                      <span>{item.label}</span>
+                    </span>
+                    <span className="filter-count">{item.count}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
         </aside>
 
-        {/* CỘT PHẢI: DANH SÁCH TOUR KIỂU GRID + PHÂN TRANG COLLETTE */}
+        {/* CỘT PHẢI: DANH SÁCH TOUR 3 CỘT + PHÂN TRANG COLLETTE */}
         <div className="tour-results">
           <div className="tour-toolbar">
             <span>
-              Hiển thị <strong>{sortedTours.length}</strong> /{' '}
-              <strong>{totalElements}</strong> tours
+              Hiển thị <strong>{filteredAndSortedTours.length}</strong> /{' '}
+              <strong>{displayTotal}</strong> tours
             </span>
             <div className="sort-box">
               <label htmlFor="tourSortSelect">Sắp xếp: </label>
@@ -254,11 +451,11 @@ export default function TourList() {
 
           {loading ? (
             <div className="loading-state">Đang tải dữ liệu...</div>
-          ) : sortedTours.length === 0 ? (
+          ) : filteredAndSortedTours.length === 0 ? (
             <div className="loading-state">Không tìm thấy tour nào.</div>
           ) : (
             <div className="collette-tour-grid">
-              {sortedTours.map((tour) => (
+              {filteredAndSortedTours.map((tour) => (
                 <article key={tour.maTour} className="collette-tour-card">
                   <Link to={`/tour/${tour.maTour}`} className="collette-tour-media">
                     <img
@@ -300,10 +497,10 @@ export default function TourList() {
           )}
 
           {/* PHÂN TRANG GIỐNG ẢNH MẪU */}
-          {!loading && totalElements > 0 && (
+          {!loading && displayTotal > 0 && (
             <div className="collette-pagination-wrap">
               <div className="collette-showing-text">
-                Showing {rangeStart}-{rangeEnd} of {totalElements} tours
+                Showing {rangeStart}-{rangeEnd} of {displayTotal} tours
               </div>
 
               {totalPages > 1 && (

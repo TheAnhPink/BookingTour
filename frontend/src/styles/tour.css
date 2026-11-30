@@ -23,40 +23,135 @@
 }
 
 /* --- Cột trái: Bộ lọc --- */
+/* --- Cột trái: Bộ lọc --- */
 .tour-filters {
-    width: 250px;
+    width: 270px;
     flex-shrink: 0;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    height: fit-content;
+    box-shadow: 0 2px 10px rgba(16, 44, 64, 0.04);
+}
+
+.filter-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1.5px solid #e2e8f0;
 }
 
 .tour-filters h3 {
-    font-size: 22px;
-    margin-bottom: 20px;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #eee;
+    font-size: 19px;
+    font-weight: 700;
+    color: #102C40;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.filter-clear-btn {
+    background: transparent;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.filter-clear-btn:hover {
+    background: #f1f5f9;
+    color: #102C40;
 }
 
 .filter-group {
-    margin-bottom: 30px;
+    margin-bottom: 22px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.filter-group:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
 }
 
 .filter-group h4 {
-    font-size: 16px;
-    margin-bottom: 12px;
-    color: #1a2b3c;
-}
-
-.filter-group label {
-    display: block;
-    margin-bottom: 10px;
     font-size: 14px;
-    color: #555;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+    color: #102C40;
+}
+
+.filter-options-scroll {
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.filter-option {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    margin-bottom: 4px !important;
+    border-radius: 8px;
+    font-size: 13.5px !important;
+    color: #334155 !important;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.filter-group input {
-    margin-right: 10px;
+.filter-option:hover {
+    background: #f8fafc;
 }
 
+.filter-option.is-selected {
+    background: #f0f7ff;
+    color: #005a8c !important;
+    font-weight: 600;
+}
+
+.filter-option-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.filter-option-left span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.filter-group input[type="checkbox"],
+.filter-group input[type="radio"] {
+    margin: 0;
+    accent-color: #102C40;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.filter-count {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 2px 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
 /* --- Cột phải: Danh sách --- */
 .tour-results {
     flex: 1;
