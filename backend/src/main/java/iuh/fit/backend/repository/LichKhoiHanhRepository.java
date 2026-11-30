@@ -24,4 +24,5 @@ public interface LichKhoiHanhRepository extends JpaRepository<LichKhoiHanh, Long
             "WHERE l.tour.maTour = :maTour ORDER BY l.ngayKhoiHanh DESC")
     List<LichKhoiHanh> findAllByMaTourForAdmin(@Param("maTour") Long maTour);
 
+    long countByNgayKhoiHanhAfter(java.time.LocalDateTime now);
 }

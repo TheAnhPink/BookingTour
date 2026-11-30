@@ -71,4 +71,6 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
             @Param("trangThai") TrangThaiTour trangThai,
             Pageable pageable
     );
+
+    long countByTrangThai(TrangThaiTour trangThai);
 }

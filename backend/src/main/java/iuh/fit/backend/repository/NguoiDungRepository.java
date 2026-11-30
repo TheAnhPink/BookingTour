@@ -29,4 +29,8 @@ public interface NguoiDungRepository extends JpaRepository<NguoiDung, Long> {
             @Param("trangThai") Boolean trangThai,
             Pageable pageable
     );
+
+    long countByVaiTro(VaiTro vaiTro);
+
+    long countByVaiTroAndNgayTaoGreaterThanEqual(VaiTro vaiTro, java.time.LocalDate tuNgay);
 }
