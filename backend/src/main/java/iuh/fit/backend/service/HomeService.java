@@ -11,4 +11,5 @@ public interface HomeService {
     List<TourDTO> getFeaturedTours();
     List<DanhGiaDTO> getLatestReviews();
     List<KhuyenMaiDTO> getActiveDeals();
+
 }
