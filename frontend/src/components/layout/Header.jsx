@@ -1,7 +1,148 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import '../../styles/layout.css';
+
+function TabIcon({ type }) {
+  if (type === 'star') {
+    return (
+      <svg className="tour-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+    );
+  }
+  if (type === 'dots') {
+    return (
+      <svg className="tour-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="5" cy="12" r="2" />
+        <circle cx="12" cy="12" r="2" />
+        <circle cx="19" cy="12" r="2" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="tour-svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12h20" />
+      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+    </svg>
+  );
+}
+
+function formatShortTourName(rawName, fallbackDest = '') {
+  const text = (rawName || '').trim();
+  if (!text) return fallbackDest;
+
+  const afterColon = text.includes(':')
+    ? text.split(':').slice(1).join(':').trim()
+    : text;
+
+  const withoutDuration = afterColon
+    .replace(/\s*\d+\s*(Ngày|Days?|Đêm|N\d+Đ).*$/i, '')
+    .trim();
+
+  return withoutDuration || afterColon || fallbackDest;
+}
+
+const OUR_TOURS_TABS = [
+  {
+    key: 'new',
+    label: 'New Tours',
+    iconType: 'star',
+    destinations: [],
+  },
+  {
+    key: 'North America',
+    label: 'North America',
+    iconType: 'globe',
+    destinations: [
+      'mỹ',
+      'hoa kỳ',
+      'canada',
+      'alaska',
+      'mexico',
+      'north america',
+      'usa',
+      'united states',
+    ],
+  },
+  {
+    key: 'Europe',
+    label: 'Europe',
+    iconType: 'globe',
+    destinations: [
+      'ý',
+      'pháp',
+      'tây ban nha',
+      'anh',
+      'hy lạp',
+      'thụy sĩ',
+      'đức',
+      'châu âu',
+      'europe',
+      'italy',
+      'france',
+      'spain',
+    ],
+  },
+  {
+    key: 'Australia',
+    label: 'Australia',
+    iconType: 'globe',
+    destinations: ['úc', 'new zealand', 'australia', 'sydney', 'melbourne'],
+  },
+  {
+    key: 'Africa',
+    label: 'Africa',
+    iconType: 'globe',
+    destinations: [
+      'nam phi',
+      'ai cập',
+      'kenya',
+      'tanzania',
+      'morocco',
+      'châu phi',
+      'africa',
+    ],
+  },
+  {
+    key: 'South America',
+    label: 'South America',
+    iconType: 'globe',
+    destinations: [
+      'peru',
+      'brazil',
+      'argentina',
+      'chile',
+      'nam mỹ',
+      'south america',
+    ],
+  },
+  {
+    key: 'Asia',
+    label: 'Asia',
+    iconType: 'globe',
+    destinations: [
+      'nhật',
+      'hàn',
+      'việt nam',
+      'thái lan',
+      'trung quốc',
+      'singapore',
+      'đài loan',
+      'châu á',
+      'asia',
+      'japan',
+      'korea',
+    ],
+  },
+  {
+    key: 'all',
+    label: 'View All Destinations',
+    iconType: 'dots',
+    destinations: [],
+  },
+];
 
 export default function Header() {
   const navigate = useNavigate();
@@ -26,6 +167,10 @@ export default function Header() {
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
   const [showRegPw, setShowRegPw] = useState(false);
+
+  const [activeTourTab, setActiveTourTab] = useState('new');
+  const [toursFromDb, setToursFromDb] = useState([]);
+  const [loadingTours, setLoadingTours] = useState(false);
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -58,6 +203,77 @@ export default function Header() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [authOpen]);
+
+  useEffect(() => {
+    let active = true;
+    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+
+    setLoadingTours(true);
+    fetch(`${baseUrl}/api/tour`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data) ? data : data?.content || [];
+        setToursFromDb(list);
+      })
+      .catch(() => {
+        if (active) setToursFromDb([]);
+      })
+      .finally(() => {
+        if (active) setLoadingTours(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const currentTourTabObj = useMemo(
+    () => OUR_TOURS_TABS.find((item) => item.key === activeTourTab) || OUR_TOURS_TABS[0],
+    [activeTourTab]
+  );
+
+  const displayedTourItems = useMemo(() => {
+    const validTours = toursFromDb.filter(
+      (tour) => typeof tour.diemDen === 'string' && tour.diemDen.trim() !== ''
+    );
+
+    if (currentTourTabObj.key === 'new') {
+      return [...validTours]
+        .sort((a, b) => (b.maTour ?? b.id ?? 0) - (a.maTour ?? a.id ?? 0))
+        .slice(0, 8)
+        .map((tour) => ({
+          id: tour.maTour ?? tour.id,
+          label: formatShortTourName(tour.tenTour, tour.diemDen.trim()),
+          subLabel: tour.diemDen.trim(),
+          to: `/tour/${tour.maTour ?? tour.id}`,
+        }));
+    }
+
+    if (currentTourTabObj.key === 'all') {
+      const uniqueDestinations = Array.from(
+        new Set(validTours.map((tour) => tour.diemDen.trim()))
+      );
+      return uniqueDestinations.map((dest) => ({
+        id: dest,
+        label: formatShortTourName(dest, dest),
+        subLabel: '',
+        to: `/find-your-tour?destination=${encodeURIComponent(dest)}`,
+      }));
+    }
+
+    const matched = validTours.filter((tour) => {
+      const destLower = tour.diemDen.trim().toLowerCase();
+      return currentTourTabObj.destinations.some((item) => destLower.includes(item));
+    });
+
+    return matched.slice(0, 8).map((tour) => ({
+      id: tour.maTour ?? tour.id,
+      label: formatShortTourName(tour.tenTour, tour.diemDen.trim()),
+      subLabel: tour.diemDen.trim(),
+      to: `/tour/${tour.maTour ?? tour.id}`,
+    }));
+  }, [toursFromDb, currentTourTabObj]);
 
   function openAuthModal(tab = 'login') {
     setAuthNotice(null);
@@ -226,38 +442,75 @@ export default function Header() {
         </Link>
 
         <nav className="nav">
-          <div className="nav-dropdown">
-            <a href="#" className="nav-link">Our Tours ▾</a>
-            <div className="mega-menu">
+          <div
+            className="nav-dropdown"
+            onMouseLeave={() => setActiveTourTab('new')}
+          >
+            <Link to="/find-your-tour" className="nav-link">
+              Our Tours ▾
+            </Link>
+            <div className="mega-menu our-tours-menu">
               <div className="mega-sidebar">
-                <a href="#" className="mega-sidebar-item active">⭐ New Tours ›</a>
-                <a href="#" className="mega-sidebar-item">🌎 North America ›</a>
-                <a href="#" className="mega-sidebar-item">🌍 Europe ›</a>
-                <a href="#" className="mega-sidebar-item">🌏 Asia ›</a>
-                <a href="#" className="mega-sidebar-item">⋯ View All Destinations ›</a>
+                {OUR_TOURS_TABS.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    className={`mega-sidebar-item ${activeTourTab === tab.key ? 'active' : ''}`}
+                    onMouseEnter={() => setActiveTourTab(tab.key)}
+                    onClick={() => setActiveTourTab(tab.key)}
+                  >
+                    <span className="mega-sidebar-item__left">
+                      <TabIcon type={tab.iconType} />
+                      <span>{tab.label}</span>
+                    </span>
+                    <span className="mega-sidebar-arrow">›</span>
+                  </button>
+                ))}
               </div>
+
               <div className="mega-content">
                 <div className="mega-content-header">
-                  <h3>New Tours</h3>
+                  <div>
+                    <h3>{currentTourTabObj.label}</h3>
+                    
+                  </div>
                   <div className="mega-actions">
-                    <button type="button" className="btn-learn-more">Learn More</button>
+                    <Link to="/why-collette" className="btn-learn-more">
+                      Learn More
+                    </Link>
                     <Link
-                      to="/find-your-tour"
+                      to={
+                        currentTourTabObj.key === 'new' || currentTourTabObj.key === 'all'
+                          ? '/find-your-tour'
+                          : `/find-your-tour?destination=${encodeURIComponent(currentTourTabObj.key)}`
+                      }
                       className="btn-view-all"
-                      style={{ textDecoration: 'none', display: 'inline-block' }}
                     >
                       View All Tours
                     </Link>
                   </div>
                 </div>
-                <ul className="mega-list">
-                  <li><a href="#">Africa</a></li>
-                  <li><a href="#">Antarctica</a></li>
-                  <li><a href="#">Asia</a></li>
-                  <li><a href="#">Europe</a></li>
-                  <li><a href="#">North America</a></li>
-                  <li><a href="#">South America</a></li>
-                </ul>
+
+                {loadingTours ? (
+                  <p className="mega-empty-msg">Đang tải danh sách tour...</p>
+                ) : displayedTourItems.length > 0 ? (
+                  <ul className="mega-list mega-list--tours">
+                    {displayedTourItems.map((item) => (
+                      <li key={item.id} className="mega-tour-item">
+                        <Link to={item.to} className="mega-tour-link">
+                          <span className="mega-tour-title">{item.label}</span>
+                          {item.subLabel && (
+                            <span className="mega-tour-sub">{item.subLabel}</span>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mega-empty-msg">
+                    Chưa có tour nào trong cơ sở dữ liệu cho mục này.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -268,7 +521,10 @@ export default function Header() {
             <a href="#" className="nav-link">Ways to Travel ▾</a>
             <div className="mega-menu">
               <div className="mega-sidebar">
-                <a href="#" className="mega-sidebar-item active">Ways to Travel <span>›</span></a>
+                <a href="#" className="mega-sidebar-item active">
+                  <span>Ways to Travel</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </a>
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
@@ -291,22 +547,30 @@ export default function Header() {
 
           <div className="nav-dropdown">
             <a href="#" className="nav-link">Why Collette ▾</a>
-            <div className="mega-menu">
+            <div className="mega-menu why-collette-menu">
               <div className="mega-sidebar">
-                <Link to="/why-collette" className="mega-sidebar-item active">Why Collette <span>›</span></Link>
-                <Link to="/why-collette/our-values" className="mega-sidebar-item">Our Values <span>›</span></Link>
-                <Link to="/why-collette/sustainable-travel" className="mega-sidebar-item">Sustainable Travel <span>›</span></Link>
-                <Link to="/why-collette/travel-company-history" className="mega-sidebar-item">Travel Company History <span>›</span></Link>
+                <Link to="/why-collette" className="mega-sidebar-item active">
+                  <span>Why Collette</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </Link>
+                <Link to="/why-collette/our-values" className="mega-sidebar-item">
+                  <span>Our Values</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </Link>
+                <Link to="/why-collette/sustainable-travel" className="mega-sidebar-item">
+                  <span>Sustainable Travel</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </Link>
+                <Link to="/why-collette/travel-company-history" className="mega-sidebar-item">
+                  <span>Travel Company History</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </Link>
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
                   <h3>Why Collette</h3>
                   <div className="mega-actions">
-                    <Link
-                      to="/why-collette"
-                      className="btn-learn-more"
-                      style={{ textDecoration: 'none', display: 'inline-block' }}
-                    >
+                    <Link to="/why-collette" className="btn-learn-more">
                       Learn More
                     </Link>
                   </div>
@@ -325,10 +589,22 @@ export default function Header() {
             <a href="#" className="nav-link">Travel Planning ▾</a>
             <div className="mega-menu">
               <div className="mega-sidebar">
-                <a href="#" className="mega-sidebar-item active">Travel Planning <span>›</span></a>
-                <a href="#" className="mega-sidebar-item">Destination Inspiration <span>›</span></a>
-                <a href="#" className="mega-sidebar-item">Eat Drink Travel <span>›</span></a>
-                <a href="#" className="mega-sidebar-item">Helpful Links <span>›</span></a>
+                <a href="#" className="mega-sidebar-item active">
+                  <span>Travel Planning</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </a>
+                <a href="#" className="mega-sidebar-item">
+                  <span>Destination Inspiration</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </a>
+                <a href="#" className="mega-sidebar-item">
+                  <span>Eat Drink Travel</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </a>
+                <a href="#" className="mega-sidebar-item">
+                  <span>Helpful Links</span>
+                  <span className="mega-sidebar-arrow">›</span>
+                </a>
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">

@@ -2,28 +2,27 @@
    1. HEADER & NAVIGATION
    ========================================== */
 
-/* ==========================================
-   HEADER & TOP BAR (Giao diện Collette)
-   ========================================== */
 .header {
     position: sticky;
     top: 0;
     z-index: 100;
-    background-color: #FDFDFF; /* Màu xanh đen đậm */
+    background-color: #FDFDFF;
     width: 100%;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 12px rgba(16, 44, 64, 0.08);
+    border-bottom: 1px solid #e6ebf0;
 }
 
 .top-bar {
-    background-color: #102C40; /* Màu tối hơn header một chút */
+    background-color: #102C40;
     overflow: hidden;
-    transition: all 0.3s ease-in-out;
+    transition: all 0.28s ease-in-out;
 }
 
 .top-bar.show {
     max-height: 40px;
     opacity: 1;
 }
+
 .top-bar.hide {
     max-height: 0;
     opacity: 0;
@@ -50,9 +49,10 @@
     text-decoration: none;
 }
 
-.login-link:hover { text-decoration: underline; }
+.login-link:hover {
+    text-decoration: underline;
+}
 
-/* Nút Log In / Sign Up trên Top Bar khớp với kiểu giao diện cũ */
 .top-bar .login-link {
     background: transparent;
     border: 1px solid rgba(255, 255, 255, 0.35);
@@ -90,8 +90,9 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 26px;
-    font-weight: 700;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     color: #102C40;
     text-decoration: none;
 }
@@ -111,7 +112,9 @@
     transition: color 0.2s;
 }
 
-.nav-link:hover { color: #e7e5e0; }
+.nav-link:hover {
+    color: #005a8c;
+}
 
 .header-actions {
     display: flex;
@@ -127,14 +130,14 @@
 }
 
 .header-phone span {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
 }
 
 .header-phone small {
     font-size: 11px;
     font-weight: 500;
-    color: #bdc3c7;
+    color: #64748b;
 }
 
 .btn-search {
@@ -146,10 +149,14 @@
     align-items: center;
     justify-content: center;
     text-decoration: none;
-    transition: transform 0.2s;
+    border: 1px solid #e2e8f0;
+    transition: transform 0.2s, border-color 0.2s;
 }
 
-.btn-search:hover { transform: scale(1.1); }
+.btn-search:hover {
+    transform: scale(1.06);
+    border-color: #94a3b8;
+}
 
 /* ==========================================
    1B. MODAL ĐĂNG NHẬP / ĐĂNG KÝ
@@ -332,140 +339,288 @@
    2. MEGA MENU (DROPDOWN)
    ========================================== */
 
-/* Container của Menu xổ xuống */
 .nav-dropdown {
-    position: relative; /* QUAN TRỌNG: Để neo menu con vào đây */
+    position: relative;
     height: 100%;
     display: flex;
     align-items: center;
 }
 
-/* Khối Menu xổ xuống */
 .mega-menu {
     position: absolute;
-    top: 100%; /* Hiện ngay dưới Header */
-    left: 0;   /* Căn trái so với chữ Our Tours */
-    width: 800px;
-    background: #fff;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-    border: 1px solid #eee;
-    border-radius: 0 0 8px 8px;
-    display: none; /* Mặc định ẩn */
+    top: 100%;
+    left: 0;
+    width: 820px;
+    max-width: calc(100vw - 32px);
+    min-height: 360px;
+    background: #ffffff;
+    box-shadow: 0 18px 40px rgba(16, 44, 64, 0.16);
+    border: 1px solid #e2e8f0;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+    display: none;
     z-index: 999;
 }
 
-/* Khi hover vào "Our Tours" thì hiện menu */
 .nav-dropdown:hover .mega-menu {
     display: flex;
 }
 
+.nav-dropdown:hover .mega-menu.our-tours-menu {
+    width: 1000px;
+    max-width: calc(100vw - 32px);
+    min-height: 410px;
+}
+
+.nav-dropdown:hover .mega-menu.why-collette-menu {
+    width: 820px;
+}
+
 /* Cột bên trái (Sidebar) */
 .mega-sidebar {
-    width: 260px;
-    background: #f8f9fa;
-    border-right: 1px solid #eee;
-    padding: 15px 0;
+    width: 265px;
+    flex-shrink: 0;
+    background: #f8fafc;
+    border-right: 1px solid #e2e8f0;
+    padding: 10px 0;
     display: flex;
     flex-direction: column;
 }
 
 .mega-sidebar-item {
-    padding: 12px 20px;
-    color: #1a2b3c;
+    width: 100%;
+    border: none;
+    border-left: 3.5px solid transparent;
+    background: transparent;
+    padding: 12px 18px;
+    color: #1e293b;
     text-decoration: none;
-    font-size: 15px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 14.5px;
     font-weight: 500;
-    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.16s ease;
 }
 
 .mega-sidebar-item:hover,
 .mega-sidebar-item.active {
-    background: #fff;
+    background: #ffffff;
     color: #005a8c;
-    border-left: 4px solid #005a8c;
+    font-weight: 600;
+    border-left-color: #005a8c;
+    box-shadow: inset 0 -1px 0 #f1f5f9;
+}
+
+.mega-sidebar-item__left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.tour-svg-icon {
+    flex-shrink: 0;
+    color: #1e293b;
+    transition: color 0.16s ease;
+}
+
+.mega-sidebar-item:hover .tour-svg-icon,
+.mega-sidebar-item.active .tour-svg-icon {
+    color: #005a8c;
+}
+
+.mega-sidebar-arrow {
+    color: #64748b;
+    font-size: 16px;
+    line-height: 1;
 }
 
 /* Cột bên phải (Content) */
 .mega-content {
     flex: 1;
-    padding: 30px;
-    background: #fff;
+    padding: 26px 32px;
+    background: #ffffff;
+    min-width: 0;
 }
 
-/* Tiêu đề và 2 nút (Learn More / View All) */
 .mega-content-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #f0f0f0;
-    padding-bottom: 15px;
-    margin-bottom: 20px;
+    gap: 16px;
+    border-bottom: 1.5px solid #eef2f6;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
 }
 
 .mega-content-header h3 {
     font-size: 22px;
-    color: #1a2b3c;
+    font-weight: 700;
+    color: #102C40;
     margin: 0;
+    line-height: 1.2;
+}
+
+.mega-content-count {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
 }
 
 .mega-actions {
     display: flex;
-    gap: 12px; /* Khoảng cách giữa 2 nút */
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
 }
 
-/* Nút Learn More (Viền xanh đen, nền trắng) */
 .btn-learn-more {
-    background: transparent;
-    color: #1a2b3c;
-    border: 2px solid #1a2b3c;
-    padding: 8px 20px;
-    border-radius: 30px;
-    font-size: 14px;
+    background: #ffffff;
+    color: #102C40;
+    border: 1.5px solid #102C40;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.18s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
 }
 
 .btn-learn-more:hover {
-    background: #1a2b3c;
-    color: #fff;
+    background: #102C40;
+    color: #ffffff;
 }
 
-/* Nút View All Tours (Nền xanh lá, chữ trắng) */
 .btn-view-all {
     background: #14804a;
-    color: #fff;
-    border: 2px solid #14804a;
+    color: #ffffff;
+    border: 1.5px solid #14804a;
     padding: 8px 20px;
-    border-radius: 30px;
-    font-size: 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.18s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
 }
 
 .btn-view-all:hover {
-    background: #0e5c35;
-    border-color: #0e5c35;
+    background: #0e6338;
+    border-color: #0e6338;
 }
 
-/* Danh sách các châu lục */
 .mega-list {
     list-style: none;
     padding: 0;
     margin: 0;
     display: grid;
-    grid-template-columns: 1fr 1fr; /* Chia làm 2 cột cho đẹp */
-    gap: 12px;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    row-gap: 10px;
 }
 
 .mega-list a {
-    color: #555;
+    color: #334155;
     text-decoration: none;
-    font-size: 15px;
+    font-size: 14.5px;
+    transition: color 0.16s ease;
 }
 
 .mega-list a:hover {
+    color: #005a8c;
+    text-decoration: underline;
+}
+
+/* Card item cho danh sách tour lấy từ DB */
+.mega-tour-item {
+    min-width: 0;
+}
+
+.mega-tour-link {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: #f8fafc;
+    text-decoration: none !important;
+    transition: all 0.16s ease;
+}
+
+.mega-tour-link:hover {
+    background: #f0f7ff;
+    border-color: #bae6fd;
+}
+
+.mega-tour-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #102C40;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.mega-tour-link:hover .mega-tour-title {
+    color: #005a8c;
+}
+
+.mega-tour-dest {
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.mega-empty-msg {
+    padding: 12px 4px;
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+.mega-list.single-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mega-list-two-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 30px;
+    row-gap: 14px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.mega-list-two-cols a {
+    color: #334155;
+    font-size: 14.5px;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.mega-list-two-cols a:hover {
     color: #005a8c;
     text-decoration: underline;
 }
@@ -474,7 +629,7 @@
    3. FOOTER
    ========================================== */
 .footer {
-    background: #1a2b3c; /* Đã thay biến var(--dark) bằng mã màu để tránh lỗi */
+    background: #1a2b3c;
     color: #a8b8c8;
     padding: 60px 0 40px;
 }
@@ -498,7 +653,9 @@
     margin: 0;
 }
 
-.footer-col li { margin-bottom: 10px; }
+.footer-col li {
+    margin-bottom: 10px;
+}
 
 .footer-col a {
     font-size: 14px;
@@ -507,10 +664,19 @@
     transition: color 0.2s;
 }
 
-.footer-col a:hover { color: #fff; }
+.footer-col a:hover {
+    color: #fff;
+}
 
-.footer-col.brand .logo { color: #fff; margin-bottom: 12px; }
-.footer-col.brand p { font-size: 14px; margin-bottom: 6px; }
+.footer-col.brand .logo {
+    color: #fff;
+    margin-bottom: 12px;
+}
+
+.footer-col.brand p {
+    font-size: 14px;
+    margin-bottom: 6px;
+}
 
 .footer-copy {
     margin-top: 20px;
@@ -522,99 +688,17 @@
    4. RESPONSIVE
    ========================================== */
 @media (max-width: 900px) {
-    .nav { display: none; }
-    .header-phone { display: none; }
+    .nav {
+        display: none;
+    }
+
+    .header-phone {
+        display: none;
+    }
 }
 
 @media (max-width: 768px) {
-    .footer-grid { grid-template-columns: 1fr 1fr; }
-}
-
-/* ========== TÙY CHỈNH CHO MEGA MENU TRAVEL PLANNING ========== */
-
-/* Ép danh sách bên phải thành 1 cột dọc */
-.mega-list.single-col {
-    display: flex;
-    flex-direction: column;
-    gap: 16px; /* Khoảng cách giữa các dòng */
-}
-
-.mega-list.single-col a {
-    color: #555;
-    font-size: 15px;
-    text-decoration: none;
-    transition: color 0.2s;
-}
-
-.mega-list.single-col a:hover {
-    color: #005a8c; /* Màu xanh chủ đạo */
-    text-decoration: underline;
-}
-
-/* Nếu muốn menu xổ xuống rộng hơn một chút cho cân đối */
-.nav-dropdown:hover .mega-menu {
-    display: flex;
-    width: 750px; /* Có thể tăng giảm tùy ý */
-}
-
-/* ========== TÙY CHỈNH CHO MEGA MENU WHY COLLETTE ========== */
-
-/* Cột bên trái co lại vừa đủ nếu chỉ có 1 mục */
-.nav-dropdown:hover .mega-menu.why-collette-menu {
-    width: 800px;
-}
-
-/* Làm đẹp nút Learn More trong mega menu (nếu chưa có) */
-.btn-learn-more {
-    background: transparent;
-    color: #1a2b3c;
-    border: 2px solid #1a2b3c;
-    padding: 8px 20px;
-    border-radius: 30px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
-}
-
-.btn-learn-more:hover {
-    background: #1a2b3c;
-    color: #fff;
-}
-
-/* Ẩn gạch chân mặc định của thẻ a khi dùng làm nút */
-.mega-actions a.btn-learn-more {
-    text-decoration: none;
-    display: inline-block;
-}
-
-/* ========== TÙY CHỈNH CHO MEGA MENU WAYS TO TRAVEL ========== */
-
-/* Chia danh sách thành 2 cột */
-.mega-list-two-cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr; /* 2 cột bằng nhau */
-    column-gap: 30px;
-    row-gap: 16px;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.mega-list-two-cols a {
-    color: #555;
-    font-size: 15px;
-    text-decoration: none;
-    transition: color 0.2s;
-}
-
-.mega-list-two-cols a:hover {
-    color: #005a8c; /* Màu xanh chủ đạo */
-    text-decoration: underline;
-}
-
-/* Tùy chỉnh kích thước khung menu cho cân đối với 2 cột */
-.nav-dropdown:hover .mega-menu {
-    width: 700px;
+    .footer-grid {
+        grid-template-columns: 1fr 1fr;
+    }
 }
