@@ -292,7 +292,7 @@ export default function SustainableTravel() {
       <section className="st-cta-wrap">
         <div className="container st-cta-box">
           <div>
-            <h2>Đồng Hành Cùng Những Chuyến Đi Ý Nghĩa</h2>
+            <h3>Đồng Hành Cùng Những Chuyến Đi Ý Nghĩa</h3>
             <p>
               Khám phá danh sách tour hiện có và chọn hành trình phù hợp với kế hoạch của bạn.
             </p>

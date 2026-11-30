@@ -266,19 +266,7 @@ export default function WhyColletteOverview() {
       )}
 
       {/* 6. CTA CUỐI TRANG */}
-      <section className="wc-cta-wrap">
-        <div className="container wc-cta-box">
-          <div>
-            <h2>Sẵn Sàng Lên Kế Hoạch Cho Chuyến Đi Tiếp Theo?</h2>
-            <p>
-              Xem đầy đủ các hành trình, điểm đến và mức giá mới nhất để bắt đầu chuyến đi của bạn.
-            </p>
-          </div>
-          <Link to="/find-your-tour" className="wc-btn-green">
-            Tìm Tour Ngay
-          </Link>
-        </div>
-      </section>
+     
     </div>
   );
 }

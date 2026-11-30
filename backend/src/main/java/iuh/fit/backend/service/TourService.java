@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public interface TourService {
     // Thêm String phongCach vào đây
@@ -24,4 +25,6 @@ public interface TourService {
     Page<AdminTourRespone> getAdminTours(String tenTim, Long maLoaiTim, String trangThai, int trang, int size);
     AdminTourRespone getAdminTourById(Long maTour);
     AdminTourRespone saveAdminTour(AdminTourRequest req, Long maTour);
+
+    List<TourDTO> getToursByAiFeeling(String userInput);
 }

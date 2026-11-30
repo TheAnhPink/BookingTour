@@ -1,77 +1,182 @@
+import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import useFetch from '../../hooks/useFetch';
 import { homeApi } from '../../api/home/homeApi';
 import './../../styles/home.css';
 
+const ITEMS_PER_SLIDE = 3;
+
 export default function WhatsNew() {
-    // Gọi API lấy danh sách khuyến mãi đang chạy
-    const { data: deals, loading } = useFetch(homeApi.getActiveDeals);
+  const { data, loading } = useFetch(homeApi.getActiveDeals);
+  const [slideIndex, setSlideIndex] = useState(0);
 
-    if (loading || !deals || deals.length === 0) {
-        return null;
+  const deals = useMemo(() => {
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.content)) return data.content;
+    return [];
+  }, [data]);
+
+  const totalSlides = Math.max(1, Math.ceil(deals.length / ITEMS_PER_SLIDE));
+
+  useEffect(() => {
+    if (slideIndex >= totalSlides) {
+      setSlideIndex(0);
     }
+  }, [slideIndex, totalSlides]);
 
-    // Hàm format hiển thị mức giảm giá
-    const formatDiscount = (deal) => {
-        if (deal.loaiGiamGia === 'Phần trăm' || deal.loaiGiamGia === 'PHAN_TRAM') {
-            return `Giảm ${deal.giaTriGiam}%`;
-        }
-        return `Giảm ${deal.giaTriGiam?.toLocaleString('vi-VN')} đ`;
-    };
+  if (loading || deals.length === 0) {
+    return null;
+  }
 
-    const mainDeal = deals[0];
-    const subDeals = deals.slice(1, 3);
+  const formatDiscount = (deal) => {
+    if (deal.loaiGiamGia === 'Phần trăm' || deal.loaiGiamGia === 'PHAN_TRAM') {
+      return `Giảm ${deal.giaTriGiam}%`;
+    }
+    if (typeof deal.giaTriGiam === 'number') {
+      return `Giảm ${deal.giaTriGiam.toLocaleString('vi-VN')} đ`;
+    }
+    return 'Ưu đãi đặc biệt';
+  };
 
+  const getDealImage = (deal, size = '900/600') => {
     return (
-        <section className="section whats-new">
-            <div className="container">
-                <div className="section-header">
-                    <div>
-                        <h2>Dive Into What's New</h2>
-                        <p>Explore the latest deals and destinations.</p>
-                    </div>
-                    {/* Có thể trỏ đến trang /deals nếu có */}
-                    <a href="/deals" className="see-all">See All →</a>
-                </div>
-
-                <div className="whats-grid">
-                    {/* 1. THẺ LỚN (Khuyến mãi đầu tiên) */}
-                    {mainDeal && (
-                        <div className="whats-card large">
-                            <img 
-                                src={`https://picsum.photos/seed/deal${mainDeal.maKhuyenMai}/800/500`} 
-                                alt={mainDeal.tenChuongTrinh} 
-                            />
-                            <div className="whats-overlay">
-                                <span className="whats-tag">Hot Deal</span>
-                                <h3>{mainDeal.tenChuongTrinh}</h3>
-                                <p style={{ fontSize: '16px', margin: '10px 0', color: '#f4b400', fontWeight: 'bold' }}>
-                                    {formatDiscount(mainDeal)}
-                                </p>
-                                <a href="#" className="btn btn-white btn-sm">Discover</a>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* 2. CỘT BÊN PHẢI (2 Khuyến mãi tiếp theo) */}
-                    <div className="whats-col">
-                        {subDeals.map((deal, index) => (
-                            <div key={deal.maKhuyenMai} className="whats-card small">
-                                <img 
-                                    src={`https://picsum.photos/seed/deal${deal.maKhuyenMai}/500/300`} 
-                                    alt={deal.tenChuongTrinh} 
-                                />
-                                <div className="whats-overlay">
-                                    <span className="whats-tag">Limited Offer</span>
-                                    <h4>{deal.tenChuongTrinh}</h4>
-                                    <p style={{ fontSize: '14px', marginTop: '5px', color: '#f4b400', fontWeight: 'bold' }}>
-                                        {formatDiscount(deal)}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-        </section>
+      deal.hinhAnh ||
+      deal.hinhAnhChinh ||
+      `https://picsum.photos/seed/deal-${deal.maKhuyenMai ?? 'item'}/${size}`
     );
+  };
+
+  const getDealLink = (deal) => {
+    if (deal.maTour) return `/tour/${deal.maTour}`;
+    if (deal.maKhuyenMai) {
+      return `/find-your-tour?tenTim=${encodeURIComponent(deal.tenChuongTrinh || '')}`;
+    }
+    return '/find-your-tour';
+  };
+
+  const startIdx = slideIndex * ITEMS_PER_SLIDE;
+  const currentGroup = deals.slice(startIdx, startIdx + ITEMS_PER_SLIDE);
+  const mainDeal = currentGroup[0];
+  const subDeals = currentGroup.slice(1, 3);
+
+  const handlePrev = () => {
+    setSlideIndex((prev) => (prev === 0 ? totalSlides - 1 : prev - 1));
+  };
+
+  const handleNext = () => {
+    setSlideIndex((prev) => (prev >= totalSlides - 1 ? 0 : prev + 1));
+  };
+
+  return (
+    <section className="wn-fullwidth-section" aria-label="Khám phá ưu đãi mới">
+      <div className="wn-inner-wide">
+        <div className="wn-header-bar">
+          <div>
+            <span className="wn-eyebrow">ƯU ĐÃI &amp; ĐIỂM ĐẾN MỚI</span>
+            <h2>Khám Phá Những Điều Mới Mẻ</h2>
+            <p>Cập nhật các chương trình khuyến mãi và hành trình nổi bật dành cho bạn.</p>
+          </div>
+
+          <div className="wn-header-controls">
+            <Link to="/find-your-tour" className="wn-see-all">
+              Xem tất cả →
+            </Link>
+
+            {totalSlides > 1 && (
+              <div className="wn-nav-arrows">
+                <button
+                  type="button"
+                  className="wn-arrow-btn"
+                  onClick={handlePrev}
+                  aria-label="Ưu đãi trước"
+                >
+                  ‹
+                </button>
+                <span className="wn-slide-indicator">
+                  {slideIndex + 1} / {totalSlides}
+                </span>
+                <button
+                  type="button"
+                  className="wn-arrow-btn"
+                  onClick={handleNext}
+                  aria-label="Ưu đãi tiếp theo"
+                >
+                  ›
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="wn-carousel-stage">
+          {totalSlides > 1 && (
+            <button
+              type="button"
+              className="wn-side-arrow wn-side-arrow--left"
+              onClick={handlePrev}
+              aria-label="Chuyển sang nhóm ưu đãi trước"
+            >
+              ‹
+            </button>
+          )}
+
+          <div className="wn-showcase-grid">
+            {mainDeal && (
+              <article className="wn-card wn-card--large">
+                <img
+                  src={getDealImage(mainDeal, '1000/650')}
+                  alt={mainDeal.tenChuongTrinh}
+                  loading="lazy"
+                />
+                <div className="wn-overlay">
+                  <span className="wn-badge wn-badge--hot">Ưu Đãi Nổi Bật</span>
+                  <h3>{mainDeal.tenChuongTrinh}</h3>
+                  <div className="wn-discount-highlight">{formatDiscount(mainDeal)}</div>
+                  <Link to={getDealLink(mainDeal)} className="wn-cta-btn">
+                    Khám Phá Ngay
+                  </Link>
+                </div>
+              </article>
+            )}
+
+            {subDeals.length > 0 && (
+              <div className="wn-side-stack">
+                {subDeals.map((deal, idx) => (
+                  <article
+                    key={deal.maKhuyenMai ?? idx}
+                    className="wn-card wn-card--small"
+                  >
+                    <img
+                      src={getDealImage(deal, '700/420')}
+                      alt={deal.tenChuongTrinh}
+                      loading="lazy"
+                    />
+                    <div className="wn-overlay">
+                      <span className="wn-badge">Số Lượng Có Hạn</span>
+                      <h4>{deal.tenChuongTrinh}</h4>
+                      <div className="wn-discount-sub">{formatDiscount(deal)}</div>
+                      <Link to={getDealLink(deal)} className="wn-inline-link">
+                        Xem chi tiết →
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {totalSlides > 1 && (
+            <button
+              type="button"
+              className="wn-side-arrow wn-side-arrow--right"
+              onClick={handleNext}
+              aria-label="Chuyển sang nhóm ưu đãi tiếp theo"
+            >
+              ›
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }

@@ -244,7 +244,7 @@ export default function OurValues() {
       <section className="ov-cta-section">
         <div className="container ov-cta-box">
           <div>
-            <h2>Bắt Đầu Hành Trình Khám Phá Của Bạn</h2>
+            <h3>Bắt Đầu Hành Trình Khám Phá Của Bạn</h3>
             <p>
               Xem toàn bộ danh sách tour hiện có, so sánh điểm đến và chọn hành trình phù hợp nhất cho bạn.
             </p>

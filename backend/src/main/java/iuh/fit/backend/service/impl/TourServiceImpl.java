@@ -11,6 +11,7 @@ import iuh.fit.backend.entity.Tour;
 import iuh.fit.backend.entity.TrangThaiTour;
 import iuh.fit.backend.exception.NotFoundException;
 import iuh.fit.backend.repository.*;
+import iuh.fit.backend.service.AiService;
 import iuh.fit.backend.service.TourService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,13 +33,16 @@ public class TourServiceImpl implements TourService {
     private final LichTrinhTourRepository lichTrinhTourRepository;
     private final LichKhoiHanhRepository lichKhoiHanhRepository;
     private final LoaiTourRepository loaiTourRepository;
+    private final AiService aiService;
 
-    public TourServiceImpl(TourRepository tourRepository, AnhTourRepository anhTourRepository, LichTrinhTourRepository lichTrinhTourRepository, LichKhoiHanhRepository lichKhoiHanhRepository, LoaiTourRepository loaiTourRepository) {
+
+    public TourServiceImpl(TourRepository tourRepository, AnhTourRepository anhTourRepository, LichTrinhTourRepository lichTrinhTourRepository, LichKhoiHanhRepository lichKhoiHanhRepository, LoaiTourRepository loaiTourRepository, AiService aiService) {
         this.tourRepository = tourRepository;
         this.anhTourRepository = anhTourRepository;
         this.lichTrinhTourRepository = lichTrinhTourRepository;
         this.lichKhoiHanhRepository = lichKhoiHanhRepository;
         this.loaiTourRepository = loaiTourRepository;
+        this.aiService = aiService;
     }
 
     @Override
@@ -173,6 +178,32 @@ public class TourServiceImpl implements TourService {
         Tour saved = tourRepository.save(tour);
         return toAdminTourResponse(saved);
     }
+
+    @Override
+    public List<TourDTO> getToursByAiFeeling(String userInput) {
+        String keywords = aiService.extractKeywords(userInput);
+
+        List<TourDTO> results = new ArrayList<>();
+        String[] keywordArray = keywords.split(",");
+
+        for (String kw : keywordArray) {
+            String cleanKw = kw.trim();
+            if (cleanKw.isEmpty()) continue;
+            results.addAll(tourRepository.searchByAiKeywords(cleanKw, PageRequest.of(0, 3)));
+        }
+
+        List<TourDTO> uniqueResults = results.stream()
+                .distinct()
+                .limit(6)
+                .collect(Collectors.toList());
+
+        if (uniqueResults.isEmpty()) {
+            return tourRepository.findFeaturedTours(TrangThaiTour.HOAT_DONG, PageRequest.of(0, 6));
+        }
+
+        return uniqueResults;
+    }
+
     private AdminTourRespone toAdminTourResponse(Tour t) {
         return AdminTourRespone.builder()
                 .maTour(t.getMaTour())

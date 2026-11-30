@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/tour")
@@ -56,5 +58,13 @@ public class TourController {
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }
+    }
+    @PostMapping("/ai-feeling")
+    public ResponseEntity<List<TourDTO>> getToursByAiFeeling(@RequestBody Map<String, String> body) {
+        String userInput = body.get("message");
+        if (userInput == null || userInput.trim().isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(tourService.getToursByAiFeeling(userInput));
     }
 }

@@ -544,7 +544,8 @@ export default function Header() {
             </div>
           </div>
 
-          <a href="#" className="nav-link">Insight</a>
+          <Link to="/insight" className="nav-link">Insight</Link>
+
 
           <div className="nav-dropdown">
             <a href="#" className="nav-link">Ways to Travel ▾</a>
@@ -561,14 +562,10 @@ export default function Header() {
                 </div>
                 <ul className="mega-list mega-list-two-cols">
                   <li><Link to="/travel-styles/classic-tours">Classic</Link></li>
-                  <li><Link to="/travel-styles/small-group-tours">Small Group Explorations</Link></li>
                   <li><Link to="/travel-styles/spotlight-tours">Spotlights</Link></li>
                   <li><Link to="/travel-styles/cruise-tours">Cruising</Link></li>
                   <li><Link to="/travel-styles/faith-based-travel">Faith</Link></li>
-                  <li><Link to="/travel-styles/private-group-tours">Private</Link></li>
                   <li><Link to="/travel-styles/solo-travel-tours">Solo Traveler</Link></li>
-                  <li><Link to="/travel-styles/multigenerational-travel">Multigenerational Travel</Link></li>
-                  <li><a href="#">Back to Back Tours</a></li>
                 </ul>
               </div>
             </div>
@@ -590,10 +587,7 @@ export default function Header() {
                   <span>Sustainable Travel</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </Link>
-                <Link to="/why-collette/travel-company-history" className="mega-sidebar-item">
-                  <span>Travel Company History</span>
-                  <span className="mega-sidebar-arrow">›</span>
-                </Link>
+                
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
@@ -608,48 +602,12 @@ export default function Header() {
                   <li><Link to="/why-collette">The Collette Difference</Link></li>
                   <li><Link to="/why-collette/our-values">Our Values</Link></li>
                   <li><Link to="/why-collette/sustainable-travel">Sustainable Travel</Link></li>
-                  <li><Link to="/why-collette/travel-company-history">Travel Company History</Link></li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <div className="nav-dropdown">
-            <a href="#" className="nav-link">Travel Planning ▾</a>
-            <div className="mega-menu">
-              <div className="mega-sidebar">
-                <a href="#" className="mega-sidebar-item active">
-                  <span>Travel Planning</span>
-                  <span className="mega-sidebar-arrow">›</span>
-                </a>
-                <a href="#" className="mega-sidebar-item">
-                  <span>Destination Inspiration</span>
-                  <span className="mega-sidebar-arrow">›</span>
-                </a>
-                <a href="#" className="mega-sidebar-item">
-                  <span>Eat Drink Travel</span>
-                  <span className="mega-sidebar-arrow">›</span>
-                </a>
-                <a href="#" className="mega-sidebar-item">
-                  <span>Helpful Links</span>
-                  <span className="mega-sidebar-arrow">›</span>
-                </a>
-              </div>
-              <div className="mega-content">
-                <div className="mega-content-header">
-                  <h3>Travel Planning</h3>
-                </div>
-                <ul className="mega-list single-col">
-                  <li><a href="#">Benefits of Low Season</a></li>
-                  <li><a href="#">Collette Passport Club</a></li>
-                  <li><a href="#">Sedan Service</a></li>
-                  <li><a href="#">Travel Blog</a></li>
-                  <li><a href="#">Travel Protection</a></li>
-                  <li><a href="#">Virtual Events</a></li>
-                </ul>
-              </div>
-            </div>
-          </div>
+          
 
           <Link className="nav-link" to="/deals">Deals</Link>
           {isAdmin && (

@@ -73,4 +73,14 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
     );
 
     long countByTrangThai(TrangThaiTour trangThai);
+
+    // Thêm vào TourRepository
+    @Query("SELECT new iuh.fit.backend.dto.response.TourDTO(t.maTour, t.tenTour, t.diemDen, t.giaNguoiLon, t.hinhAnhChinh, t.loaiTour.tenLoai) " +
+            "FROM Tour t WHERE t.trangThai = 'HOAT_DONG' AND " +
+            "(LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "OR LOWER(t.moTa) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+            "OR LOWER(t.loaiTour.tenLoai) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+            "ORDER BY RAND()")
+    List<TourDTO> searchByAiKeywords(@Param("keyword") String keyword, Pageable pageable);
 }
