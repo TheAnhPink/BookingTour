@@ -1,9 +1,10 @@
 package iuh.fit.backend.controller.admin;
 
-import iuh.fit.backend.entity.Tour;
-import iuh.fit.backend.exception.NotFoundException;
+import iuh.fit.backend.dto.request.admin.AdminTourRequest;
+import iuh.fit.backend.dto.response.admin.AdminTourRespone;
 import iuh.fit.backend.service.TourService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,24 +12,41 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/admin/tours")
 public class AdminTourController {
-    private  TourService tourService;
+    private final TourService tourService;
 
     public AdminTourController(TourService tourService) {
         this.tourService = tourService;
     }
 
+    @GetMapping
+    public ResponseEntity<Page<AdminTourRespone>> getDanhSachTourAdmin(
+            @RequestParam(required = false) String tenTim,
+            @RequestParam(required = false) Long maLoaiTim,
+            @RequestParam(required = false) String trangThai,
+            @RequestParam(defaultValue = "0") int trang,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return ResponseEntity.ok(tourService.getAdminTours(tenTim, maLoaiTim, trangThai, trang, size));
+    }
+
+    @GetMapping("/{maTour}")
+    public ResponseEntity<AdminTourRespone> getChiTietTourAdmin(@PathVariable Long maTour) {
+        return ResponseEntity.ok(tourService.getAdminTourById(maTour));
+    }
+
     @PostMapping
-    public ResponseEntity<Tour> themTour(@Valid  @RequestBody Tour tour){
-        Tour tm= tourService.save(tour);
-        return ResponseEntity.ok(tm);
+    public ResponseEntity<AdminTourRespone> themTour(@Valid @RequestBody AdminTourRequest request) {
+        AdminTourRespone created = tourService.saveAdminTour(request, null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{maTour}")
-    public ResponseEntity<Tour> capNhatTour(@Valid @RequestBody Tour tour, @PathVariable Long maTour){
-        tour.setMaTour(maTour);
-
-        Tour updatedTour = tourService.save(tour);
-        return ResponseEntity.ok(updatedTour);
+    public ResponseEntity<AdminTourRespone> capNhatTour(
+            @Valid @RequestBody AdminTourRequest request,
+            @PathVariable Long maTour
+    ) {
+        AdminTourRespone updated = tourService.saveAdminTour(request, maTour);
+        return ResponseEntity.ok(updated);
     }
 
     @DeleteMapping("/{maTour}")

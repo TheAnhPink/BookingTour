@@ -1,7 +1,9 @@
 package iuh.fit.backend.service;
 
+import iuh.fit.backend.dto.request.admin.AdminTourRequest;
 import iuh.fit.backend.dto.response.ChiTietTourDTO;
 import iuh.fit.backend.dto.response.TourDTO;
+import iuh.fit.backend.dto.response.admin.AdminTourRespone;
 import iuh.fit.backend.entity.Tour;
 import org.springframework.data.domain.Page;
 
@@ -17,4 +19,9 @@ public interface TourService {
     ChiTietTourDTO getChiTietTour(Long maTour);
     Tour save(Tour t);
     boolean delete(Long maTour);
+
+
+    Page<AdminTourRespone> getAdminTours(String tenTim, Long maLoaiTim, String trangThai, int trang, int size);
+    AdminTourRespone getAdminTourById(Long maTour);
+    AdminTourRespone saveAdminTour(AdminTourRequest req, Long maTour);
 }

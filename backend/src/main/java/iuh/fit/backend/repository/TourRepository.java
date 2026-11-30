@@ -53,4 +53,22 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
     @Query("SELECT new iuh.fit.backend.dto.response.TourDTO(t.maTour, t.tenTour, t.diemDen, t.giaNguoiLon, t.hinhAnhChinh, t.loaiTour.tenLoai) " +
             "FROM Tour t WHERE t.trangThai = :trangThai ORDER BY t.maTour DESC")
     List<TourDTO> findFeaturedTours(@Param("trangThai") TrangThaiTour trangThai, Pageable pageable);
+
+//    admin
+    @Query(value = "SELECT t FROM Tour t LEFT JOIN FETCH t.loaiTour lt " +
+            "WHERE (:tenTim IS NULL OR LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :tenTim, '%')) " +
+            "       OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :tenTim, '%'))) " +
+            "AND (:maLoaiTim IS NULL OR lt.maLoaiTour = :maLoaiTim) " +
+            "AND (:trangThai IS NULL OR t.trangThai = :trangThai)",
+            countQuery = "SELECT COUNT(t) FROM Tour t LEFT JOIN t.loaiTour lt " +
+                    "WHERE (:tenTim IS NULL OR LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :tenTim, '%')) " +
+                    "       OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :tenTim, '%'))) " +
+                    "AND (:maLoaiTim IS NULL OR lt.maLoaiTour = :maLoaiTim) " +
+                    "AND (:trangThai IS NULL OR t.trangThai = :trangThai)")
+    Page<Tour> getAdminTours(
+            @Param("tenTim") String tenTim,
+            @Param("maLoaiTim") Long maLoaiTim,
+            @Param("trangThai") TrangThaiTour trangThai,
+            Pageable pageable
+    );
 }

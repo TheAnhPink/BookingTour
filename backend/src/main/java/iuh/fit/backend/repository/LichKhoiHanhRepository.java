@@ -20,4 +20,8 @@ public interface LichKhoiHanhRepository extends JpaRepository<LichKhoiHanh, Long
     @Query("SELECT l FROM LichKhoiHanh l WHERE l.maLichKhoiHanh = :maLichKH")
     Optional<LichKhoiHanh> findByIdWithLock(@Param("maLichKH") Long maLichKH);
 
+    @Query("SELECT l FROM LichKhoiHanh l JOIN FETCH l.khachSan " +
+            "WHERE l.tour.maTour = :maTour ORDER BY l.ngayKhoiHanh DESC")
+    List<LichKhoiHanh> findAllByMaTourForAdmin(@Param("maTour") Long maTour);
+
 }

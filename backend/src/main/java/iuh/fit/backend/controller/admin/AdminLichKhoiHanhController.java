@@ -1,11 +1,14 @@
 package iuh.fit.backend.controller.admin;
 
-import iuh.fit.backend.entity.LichKhoiHanh;
+import iuh.fit.backend.dto.request.admin.AdminLichKhoiHanhRequest;
+import iuh.fit.backend.dto.response.admin.AdminLichKhoiHanhResponse;
 import iuh.fit.backend.service.LichKhoiHanhService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/lich-khoi-hanh")
@@ -16,22 +19,29 @@ public class AdminLichKhoiHanhController {
         this.lichKhoiHanhService = lichKhoiHanhService;
     }
 
+    @GetMapping("/tour/{maTour}")
+    public ResponseEntity<List<AdminLichKhoiHanhResponse>> getByTour(@PathVariable Long maTour) {
+        return ResponseEntity.ok(lichKhoiHanhService.getAdminByMaTour(maTour));
+    }
+
     @PostMapping
-    public ResponseEntity<LichKhoiHanh> themLichKhoiHanh(@Valid @RequestBody LichKhoiHanh lichKhoiHanh){
-        LichKhoiHanh l= lichKhoiHanhService.themVaCapNhatLichKhoiHanhVaKhachSanChoTour(lichKhoiHanh);
-        return ResponseEntity.status(HttpStatus.CREATED).body(l);
+    public ResponseEntity<AdminLichKhoiHanhResponse> themLichKhoiHanh(
+            @Valid @RequestBody AdminLichKhoiHanhRequest req
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(lichKhoiHanhService.saveAdmin(req, null));
     }
 
     @PutMapping("/{maLichKhoiHanh}")
-    public ResponseEntity<LichKhoiHanh> capNhatLichKhoiHanh(@Valid @RequestBody LichKhoiHanh lichKhoiHanh, @PathVariable Long maLichKhoiHanh){
-        lichKhoiHanh.setMaLichKhoiHanh(maLichKhoiHanh);
-        LichKhoiHanh l=lichKhoiHanhService.themVaCapNhatLichKhoiHanhVaKhachSanChoTour(lichKhoiHanh);
-        return ResponseEntity.ok(l);
+    public ResponseEntity<AdminLichKhoiHanhResponse> capNhatLichKhoiHanh(
+            @Valid @RequestBody AdminLichKhoiHanhRequest req,
+            @PathVariable Long maLichKhoiHanh
+    ) {
+        return ResponseEntity.ok(lichKhoiHanhService.saveAdmin(req, maLichKhoiHanh));
     }
 
     @DeleteMapping("/{maLichKhoiHanh}")
-    public ResponseEntity<String> xoaLichKhoiHanh(@PathVariable Long maLichKhoiHanh){
+    public ResponseEntity<String> xoaLichKhoiHanh(@PathVariable Long maLichKhoiHanh) {
         lichKhoiHanhService.xoaLichKhoiHanh(maLichKhoiHanh);
-        return ResponseEntity.ok("Đã cập nhật thành công lịch khởi hành có mã: "+maLichKhoiHanh);
+        return ResponseEntity.ok("Đã xóa lịch khởi hành có mã: " + maLichKhoiHanh);
     }
 }

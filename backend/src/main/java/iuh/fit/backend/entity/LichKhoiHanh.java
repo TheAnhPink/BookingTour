@@ -16,7 +16,6 @@ public class LichKhoiHanh {
     private Long maLichKhoiHanh;
 
     @NotNull(message = "Ngày khởi hành không được để trống")
-    @Future(message = "Ngày khởi hành phải lớn hơn hiện tại")
     @Column(name = "ngayKhoiHanh", nullable = false)
     private LocalDateTime ngayKhoiHanh;
 
