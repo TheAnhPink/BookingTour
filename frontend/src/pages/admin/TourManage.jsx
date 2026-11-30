@@ -37,6 +37,15 @@ const EMPTY_FORM = {
 const formatVND = (n) =>
     n == null ? '—' : new Intl.NumberFormat('vi-VN').format(Number(n)) + ' đ';
 
+// Chuyển chuỗi rỗng thành null để Backend @NotNull bắt lỗi đúng (tránh Number('') thành 0)
+const toNumberOrNull = (val) =>
+    val === '' || val === null || val === undefined ? null : Number(val);
+
+const toDateTimeOrNull = (val) => {
+    if (!val || !val.trim()) return null;
+    return val.length === 16 ? `${val}:00` : val;
+};
+
 export default function TourManage() {
     // Bộ lọc & phân trang
     const [tenTim, setTenTim] = useState('');
@@ -134,37 +143,18 @@ export default function TourManage() {
         }));
     };
 
-    const validateClient = () => {
-        const errs = {};
-        if (!form.tenTour.trim()) errs.tenTour = 'Vui lòng nhập tên tour';
-        if (!form.diemDen.trim()) errs.diemDen = 'Vui lòng nhập điểm đến';
-        if (!form.thoiLuong.trim()) errs.thoiLuong = 'Vui lòng nhập thời lượng';
-        if (!form.phuongTien.trim()) errs.phuongTien = 'Vui lòng nhập phương tiện';
-        if (!form.giaNguoiLon || Number(form.giaNguoiLon) <= 0)
-            errs.giaNguoiLon = 'Giá người lớn phải lớn hơn 0';
-        if (form.giaTreEm === '' || Number(form.giaTreEm) < 0)
-            errs.giaTreEm = 'Giá trẻ em phải >= 0';
-        if (form.giaEmBe === '' || Number(form.giaEmBe) < 0)
-            errs.giaEmBe = 'Giá em bé phải >= 0';
-        if (!form.hinhAnhChinh.trim()) errs.hinhAnhChinh = 'Vui lòng nhập đường dẫn ảnh chính';
-        if (!form.maLoaiTour) errs.maLoaiTour = 'Vui lòng chọn loại tour';
-
-        setFieldErrors(errs);
-        return Object.keys(errs).length === 0;
-    };
-
     const handleSubmitTour = async (e) => {
         e.preventDefault();
         if (saveTourMutation.isPending) return;
-        if (!validateClient()) return;
 
+        // Gửi thẳng lên Backend để @Valid kiểm tra và trả đúng thông báo lỗi từ annotation
         const payload = {
             ...form,
-            giaNguoiLon: Number(form.giaNguoiLon),
-            giaTreEm: Number(form.giaTreEm),
-            giaEmBe: Number(form.giaEmBe),
-            mucDoVanDong: Number(form.mucDoVanDong),
-            maLoaiTour: Number(form.maLoaiTour),
+            giaNguoiLon: toNumberOrNull(form.giaNguoiLon),
+            giaTreEm: toNumberOrNull(form.giaTreEm),
+            giaEmBe: toNumberOrNull(form.giaEmBe),
+            mucDoVanDong: toNumberOrNull(form.mucDoVanDong),
+            maLoaiTour: toNumberOrNull(form.maLoaiTour),
         };
 
         setGeneralError('');
@@ -645,7 +635,7 @@ function TourItineraryTab({ maTour }) {
             await saveMutation.mutateAsync({
                 maLichTrinh: editingId,
                 payload: {
-                    ngayThu: Number(form.ngayThu),
+                    ngayThu: toNumberOrNull(form.ngayThu),
                     tieuDe: form.tieuDe,
                     noiDung: form.noiDung,
                 },
@@ -801,22 +791,13 @@ function TourDepartureTab({ maTour }) {
         setErrors({});
         setGeneralErr('');
 
-        if (!form.ngayKhoiHanh || !form.ngayKetThuc || !selectedKsId) {
-            setErrors({
-                ngayKhoiHanh: !form.ngayKhoiHanh ? 'Vui lòng chọn ngày khởi hành' : '',
-                ngayKetThuc: !form.ngayKetThuc ? 'Vui lòng chọn ngày kết thúc' : '',
-                maKhachSan: !selectedKsId ? 'Vui lòng chọn khách sạn' : '',
-            });
-            return;
-        }
-
         const payload = {
-            maTour: Number(maTour),
-            maKhachSan: Number(selectedKsId),
-            ngayKhoiHanh: form.ngayKhoiHanh.length === 16 ? `${form.ngayKhoiHanh}:00` : form.ngayKhoiHanh,
-            ngayKetThuc: form.ngayKetThuc.length === 16 ? `${form.ngayKetThuc}:00` : form.ngayKetThuc,
-            soChoToiDa: Number(form.soChoToiDa),
-            soChoConLai: Number(form.soChoConLai),
+            maTour: toNumberOrNull(maTour),
+            maKhachSan: toNumberOrNull(selectedKsId),
+            ngayKhoiHanh: toDateTimeOrNull(form.ngayKhoiHanh),
+            ngayKetThuc: toDateTimeOrNull(form.ngayKetThuc),
+            soChoToiDa: toNumberOrNull(form.soChoToiDa),
+            soChoConLai: toNumberOrNull(form.soChoConLai),
             trangThai: form.trangThai,
         };
 

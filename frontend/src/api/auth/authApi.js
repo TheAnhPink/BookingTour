@@ -1,52 +1,66 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:8080';
+import axiosClient, { AUTH_TOKEN_KEY } from '../axiosClient';
 
-export const AUTH_TOKEN_KEY = 'wwwtravel_access_token';
+export { AUTH_TOKEN_KEY };
 
-async function requestAuth(path, { method = 'GET', body, token } = {}) {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
+// Phân tích lỗi từ Backend: tách riêng lỗi @Valid theo từng ô nhập (Map<field, message>) và lỗi chung
+export function parseAuthError(err, fallback = 'Yêu cầu xác thực không thành công.') {
+    const status = err?.response?.status;
+    const data = err?.response?.data;
 
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+    if (status === 401) {
+        return {
+            fieldErrors: {},
+            message: data?.message || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
+        };
+    }
 
-  const response = await fetch(`${API_BASE_URL}/api/auth${path}`, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+    // Lỗi @Valid từ GlobalExceptionHandler trả về Map<String, String> (không có trường message/error)
+    if (status === 400 && data && typeof data === 'object' && !data.message && !data.error) {
+        const mapped = { ...data };
+        // Gắn lỗi @AssertTrue isDu18Tuoi() vào dưới ô Ngày sinh
+        if (mapped.du18Tuoi && !mapped.ngaySinh) {
+            mapped.ngaySinh = mapped.du18Tuoi;
+        }
+        return {
+            fieldErrors: mapped,
+            message: 'Vui lòng kiểm tra lại các thông tin bị báo lỗi bên dưới.',
+        };
+    }
 
-  const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json')
-    ? await response.json()
-    : await response.text();
-
-  if (!response.ok) {
     const message =
-      typeof data === 'object' && data?.message
-        ? data.message
-        : typeof data === 'string' && data.trim()
-          ? data
-          : 'Yêu cầu xác thực không thành công.';
-    throw new Error(message);
-  }
+        data?.message ||
+        (typeof data === 'string' && data.trim() ? data : null) ||
+        err?.message ||
+        fallback;
 
-  return data;
+    return { fieldErrors: {}, message };
 }
 
 export const authApi = {
-  dangNhap(payload) {
-    return requestAuth('/dang-nhap', { method: 'POST', body: payload });
-  },
-  dangKy(payload) {
-    return requestAuth('/dang-ky', { method: 'POST', body: payload });
-  },
-  getMe(token) {
-    return requestAuth('/me', { method: 'GET', token });
-  },
-  dangXuat(token) {
-    return requestAuth('/dang-xuat', { method: 'POST', token });
-  },
+    async dangNhap(payload) {
+        const res = await axiosClient.post('/auth/dang-nhap', payload);
+        return res.data;
+    },
+    async dangKy(payload) {
+        const res = await axiosClient.post('/auth/dang-ky', payload);
+        return res.data;
+    },
+    async getMe(token) {
+        const config = token
+            ? { headers: { Authorization: `Bearer ${token}` } }
+            : undefined;
+        const res = await axiosClient.get('/auth/me', config);
+        return res.data;
+    },
+    async doiMatKhau(payload) {
+        const res = await axiosClient.post('/auth/doi-mat-khau', payload);
+        return res.data;
+    },
+    async dangXuat(token) {
+        const config = token
+            ? { headers: { Authorization: `Bearer ${token}` } }
+            : undefined;
+        const res = await axiosClient.post('/auth/dang-xuat', null, config);
+        return res.data;
+    },
 };

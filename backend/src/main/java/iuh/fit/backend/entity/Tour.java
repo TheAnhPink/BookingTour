@@ -68,7 +68,7 @@ public class Tour {
 
     @NotBlank(message = "Hình ảnh chính không được để trống")
     @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
-    @Pattern(regexp = "(?i)^.+\\.(jpg|jpeg|png|webp|gif)$", message = "Định dạng ảnh không hợp lệ")
+    @Pattern(regexp = "(?i)^(https?://.+|.+\\.(jpg|jpeg|png|webp|gif))$", message = "Định dạng ảnh không hợp lệ (cần URL http/https hoặc file .jpg, .png, .webp, .gif)")
     @Column(name = "hinhAnhChinh", length = 1000)
     private String hinhAnhChinh;
 

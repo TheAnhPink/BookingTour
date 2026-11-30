@@ -1,7 +1,12 @@
 package iuh.fit.backend.controller.admin;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -10,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -20,6 +26,11 @@ public class AdminUploadController {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
     private static final Path UPLOAD_DIR = Paths.get("uploads", "tours").toAbsolutePath().normalize();
+
+    @Value("${app.imgbb.api-key:}")
+    private String imgbbApiKey;
+
+    private final RestClient restClient = RestClient.create();
 
     @PostMapping("/image")
     public ResponseEntity<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file) {
@@ -37,6 +48,16 @@ public class AdminUploadController {
             throw new RuntimeException("Định dạng ảnh không được hỗ trợ! Chỉ chấp nhận: jpg, jpeg, png, webp, gif.");
         }
 
+        // Nếu đã cấu hình API Key ImgBB -> đẩy thẳng lên ImgBB, KHÔNG lưu file vào project
+        if (imgbbApiKey != null && !imgbbApiKey.isBlank()) {
+            String cloudUrl = uploadToImgBB(file);
+            return ResponseEntity.ok(Map.of(
+                    "url", cloudUrl,
+                    "storage", "imgbb"
+            ));
+        }
+
+        // Fallback khi chưa điền key ImgBB (chạy test / offline): lưu tạm vào thư mục uploads/tours/
         try {
             Files.createDirectories(UPLOAD_DIR);
             String fileName = UUID.randomUUID() + "." + ext;
@@ -50,10 +71,40 @@ public class AdminUploadController {
 
             return ResponseEntity.ok(Map.of(
                     "url", fileUrl,
-                    "fileName", fileName
+                    "fileName", fileName,
+                    "storage", "local"
             ));
         } catch (IOException e) {
             throw new RuntimeException("Lỗi lưu file ảnh trên server: " + e.getMessage());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private String uploadToImgBB(MultipartFile file) {
+        try {
+            String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
+
+            MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
+            formData.add("image", base64Image);
+
+            Map<String, Object> response = restClient.post()
+                    .uri("https://api.imgbb.com/1/upload?key={key}", imgbbApiKey.trim())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(formData)
+                    .retrieve()
+                    .body(Map.class);
+
+            if (response != null && response.get("data") instanceof Map<?, ?> data) {
+                Object url = data.get("url");
+                if (url != null) {
+                    return url.toString();
+                }
+            }
+            throw new RuntimeException("ImgBB không trả về đường dẫn ảnh hợp lệ.");
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Lỗi tải ảnh lên ImgBB: " + e.getMessage());
         }
     }
 

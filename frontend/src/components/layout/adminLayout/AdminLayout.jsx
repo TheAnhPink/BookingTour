@@ -1,11 +1,13 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../context/AuthContext';
 import './adminLayout.css';
 
 export default function AdminLayout() {
     const navigate = useNavigate();
+    const { user, logout } = useAuth();
 
-    const handleLogout = () => {
-        // Tạm thời chỉ chuyển hướng về trang chủ để test
+    const handleLogout = async () => {
+        await logout();
         navigate('/');
     };
 
@@ -31,8 +33,12 @@ export default function AdminLayout() {
                 <header className="admin-topbar">
                     <h3>Hệ thống Quản trị Tour</h3>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                        <span style={{ fontWeight: 'bold' }}>👤 Admin (Test)</span>
-                        <button onClick={handleLogout} style={{ padding: '5px 10px', cursor: 'pointer' }}>Thoát</button>
+                        <span style={{ fontWeight: 'bold' }}>
+                            👤 {user?.hoTen || 'Quản trị viên'}
+                        </span>
+                        <button onClick={handleLogout} style={{ padding: '5px 12px', cursor: 'pointer' }}>
+                            Đăng xuất
+                        </button>
                     </div>
                 </header>
                 <div className="admin-content">

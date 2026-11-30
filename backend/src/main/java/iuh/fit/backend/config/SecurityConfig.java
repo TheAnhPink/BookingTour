@@ -69,8 +69,10 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
-                        // Auth công khai
-                        .requestMatchers("/api/auth/**").permitAll()
+                        // Auth công khai (chỉ mở đăng ký, đăng nhập, đăng xuất)
+                        .requestMatchers("/api/auth/dang-ky", "/api/auth/dang-nhap", "/api/auth/dang-xuat").permitAll()
+                        // Các API Auth cần JWT hợp lệ (trả 401 nếu thiếu/hết hạn token)
+                        .requestMatchers("/api/auth/me", "/api/auth/doi-mat-khau").authenticated()
 
                         // Public GET (tour, loại, ks, km, đánh giá, lịch)
                         .requestMatchers(HttpMethod.GET,

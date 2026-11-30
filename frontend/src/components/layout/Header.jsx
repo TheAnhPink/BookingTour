@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { parseAuthError } from '../../api/auth/authApi';
 import '../../styles/layout.css';
 
 function TabIcon({ type }) {
@@ -153,6 +154,8 @@ export default function Header() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState('login');
   const [authNotice, setAuthNotice] = useState(null);
+  const [loginErrors, setLoginErrors] = useState({});
+  const [regErrors, setRegErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const [loginEmail, setLoginEmail] = useState('');
@@ -277,12 +280,16 @@ export default function Header() {
 
   function openAuthModal(tab = 'login') {
     setAuthNotice(null);
+    setLoginErrors({});
+    setRegErrors({});
     setAuthTab(tab);
     setAuthOpen(true);
   }
 
   function switchAuthTab(tab) {
     setAuthNotice(null);
+    setLoginErrors({});
+    setRegErrors({});
     setAuthTab(tab);
   }
 
@@ -290,16 +297,9 @@ export default function Header() {
     e.preventDefault();
     if (submitting) return;
 
-    if (!loginEmail.trim() || !loginPassword) {
-      setAuthNotice({
-        type: 'error',
-        text: 'Vui lòng nhập email/số điện thoại và mật khẩu.',
-      });
-      return;
-    }
-
     setSubmitting(true);
     setAuthNotice(null);
+    setLoginErrors({});
 
     try {
       const loggedInUser = await login(loginEmail.trim(), loginPassword);
@@ -310,9 +310,11 @@ export default function Header() {
         navigate('/admin');
       }
     } catch (err) {
+      const parsed = parseAuthError(err, 'Đăng nhập thất bại.');
+      setLoginErrors(parsed.fieldErrors);
       setAuthNotice({
         type: 'error',
-        text: err.message || 'Đăng nhập thất bại.',
+        text: parsed.message,
       });
     } finally {
       setSubmitting(false);
@@ -323,30 +325,9 @@ export default function Header() {
     e.preventDefault();
     if (submitting) return;
 
-    if (
-      !regName.trim() ||
-      !regEmail.trim() ||
-      !regPhone.trim() ||
-      !regDob ||
-      !regIdCard.trim() ||
-      !regPassword
-    ) {
-      setAuthNotice({
-        type: 'error',
-        text: 'Vui lòng điền đầy đủ họ tên, email, SĐT, ngày sinh, CCCD/Hộ chiếu và mật khẩu.',
-      });
-      return;
-    }
-
-    if (regPassword.length < 8) {
-      setAuthNotice({
-        type: 'error',
-        text: 'Mật khẩu phải có ít nhất 8 ký tự.',
-      });
-      return;
-    }
-
-    if (regPassword !== regConfirm) {
+    // Kiểm tra khớp mật khẩu nhập lại (trường chỉ tồn tại ở FE)
+    if (regPassword && regPassword !== regConfirm) {
+      setRegErrors({ regConfirm: 'Mật khẩu nhập lại không khớp.' });
       setAuthNotice({
         type: 'error',
         text: 'Mật khẩu nhập lại không khớp.',
@@ -356,13 +337,14 @@ export default function Header() {
 
     setSubmitting(true);
     setAuthNotice(null);
+    setRegErrors({});
 
     try {
       await register({
         hoTen: regName.trim(),
         email: regEmail.trim(),
         soDienThoai: regPhone.trim(),
-        ngaySinh: regDob,
+        ngaySinh: regDob || null,
         cccdHoChieu: regIdCard.trim().toUpperCase(),
         matKhau: regPassword,
       });
@@ -383,9 +365,11 @@ export default function Header() {
         text: 'Đăng ký thành công! Bạn có thể đăng nhập ngay.',
       });
     } catch (err) {
+      const parsed = parseAuthError(err, 'Đăng ký thất bại.');
+      setRegErrors(parsed.fieldErrors);
       setAuthNotice({
         type: 'error',
-        text: err.message || 'Đăng ký thất bại.',
+        text: parsed.message,
       });
     } finally {
       setSubmitting(false);
@@ -683,147 +667,203 @@ export default function Header() {
               </button>
             </div>
 
-            {authNotice && (
-              <div
-                className={`auth-modal-alert ${
-                  authNotice.type === 'error'
-                    ? 'auth-modal-alert--error'
-                    : 'auth-modal-alert--success'
-                }`}
-              >
-                {authNotice.text}
-              </div>
-            )}
-
-            {authTab === 'login' ? (
-              <form onSubmit={handleLoginSubmit} noValidate>
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Email hoặc số điện thoại</label>
-                  <input
-                    type="text"
-                    className="auth-modal-input"
-                    placeholder="example@email.com hoặc 0901234567"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                  />
+            <div className="auth-modal-body">
+              {authNotice && (
+                <div
+                  className={`auth-modal-alert ${
+                    authNotice.type === 'error'
+                      ? 'auth-modal-alert--error'
+                      : 'auth-modal-alert--success'
+                  }`}
+                >
+                  {authNotice.text}
                 </div>
+              )}
 
-                <div className="auth-modal-field auth-modal-field--last">
-                  <label className="auth-modal-label">Mật khẩu</label>
-                  <div className="auth-modal-input-wrap">
+              {authTab === 'login' ? (
+                <form onSubmit={handleLoginSubmit} noValidate>
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Email hoặc số điện thoại</label>
                     <input
-                      type={showLoginPw ? 'text' : 'password'}
-                      className="auth-modal-input auth-modal-input--pw"
-                      placeholder="Nhập mật khẩu"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
+                      type="text"
+                      className={`auth-modal-input ${loginErrors.dinhDanh ? 'auth-modal-input--error' : ''}`}
+                      placeholder="example@email.com hoặc 0901234567"
+                      value={loginEmail}
+                      onChange={(e) => {
+                        setLoginEmail(e.target.value);
+                        if (loginErrors.dinhDanh) setLoginErrors((prev) => ({ ...prev, dinhDanh: '' }));
+                      }}
                     />
-                    <button
-                      type="button"
-                      className="auth-modal-toggle-pw"
-                      onClick={() => setShowLoginPw((prev) => !prev)}
-                    >
-                      {showLoginPw ? 'Ẩn' : 'Hiện'}
-                    </button>
+                    {loginErrors.dinhDanh && (
+                      <div className="auth-modal-error">{loginErrors.dinhDanh}</div>
+                    )}
                   </div>
-                </div>
 
-                <button type="submit" className="auth-modal-submit" disabled={submitting}>
-                  {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleRegisterSubmit} noValidate>
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Họ và tên</label>
-                  <input
-                    type="text"
-                    className="auth-modal-input"
-                    placeholder="Nguyễn Văn A"
-                    value={regName}
-                    onChange={(e) => setRegName(e.target.value)}
-                  />
-                </div>
+                  <div className="auth-modal-field auth-modal-field--last">
+                    <label className="auth-modal-label">Mật khẩu</label>
+                    <div className="auth-modal-input-wrap">
+                      <input
+                        type={showLoginPw ? 'text' : 'password'}
+                        className={`auth-modal-input auth-modal-input--pw ${loginErrors.matKhau ? 'auth-modal-input--error' : ''}`}
+                        placeholder="Nhập mật khẩu"
+                        value={loginPassword}
+                        onChange={(e) => {
+                          setLoginPassword(e.target.value);
+                          if (loginErrors.matKhau) setLoginErrors((prev) => ({ ...prev, matKhau: '' }));
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="auth-modal-toggle-pw"
+                        onClick={() => setShowLoginPw((prev) => !prev)}
+                      >
+                        {showLoginPw ? 'Ẩn' : 'Hiện'}
+                      </button>
+                    </div>
+                    {loginErrors.matKhau && (
+                      <div className="auth-modal-error">{loginErrors.matKhau}</div>
+                    )}
+                  </div>
 
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Email</label>
-                  <input
-                    type="email"
-                    className="auth-modal-input"
-                    placeholder="example@email.com"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Số điện thoại</label>
-                  <input
-                    type="text"
-                    className="auth-modal-input"
-                    placeholder="0901234567"
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Ngày sinh (từ 18 tuổi)</label>
-                  <input
-                    type="date"
-                    className="auth-modal-input"
-                    value={regDob}
-                    onChange={(e) => setRegDob(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">CCCD / Hộ chiếu</label>
-                  <input
-                    type="text"
-                    className="auth-modal-input"
-                    placeholder="012345678901 hoặc B1234567"
-                    value={regIdCard}
-                    onChange={(e) => setRegIdCard(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-modal-field">
-                  <label className="auth-modal-label">Mật khẩu (tối thiểu 8 ký tự)</label>
-                  <div className="auth-modal-input-wrap">
+                  <button type="submit" className="auth-modal-submit" disabled={submitting}>
+                    {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleRegisterSubmit} noValidate>
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Họ và tên</label>
                     <input
-                      type={showRegPw ? 'text' : 'password'}
-                      className="auth-modal-input auth-modal-input--pw"
-                      placeholder="Tạo mật khẩu"
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
+                      type="text"
+                      className={`auth-modal-input ${regErrors.hoTen ? 'auth-modal-input--error' : ''}`}
+                      placeholder="Nguyễn Văn A"
+                      value={regName}
+                      onChange={(e) => {
+                        setRegName(e.target.value);
+                        if (regErrors.hoTen) setRegErrors((prev) => ({ ...prev, hoTen: '' }));
+                      }}
                     />
-                    <button
-                      type="button"
-                      className="auth-modal-toggle-pw"
-                      onClick={() => setShowRegPw((prev) => !prev)}
-                    >
-                      {showRegPw ? 'Ẩn' : 'Hiện'}
-                    </button>
+                    {regErrors.hoTen && (
+                      <div className="auth-modal-error">{regErrors.hoTen}</div>
+                    )}
                   </div>
-                </div>
 
-                <div className="auth-modal-field auth-modal-field--last">
-                  <label className="auth-modal-label">Nhập lại mật khẩu</label>
-                  <input
-                    type="password"
-                    className="auth-modal-input"
-                    placeholder="Nhập lại mật khẩu"
-                    value={regConfirm}
-                    onChange={(e) => setRegConfirm(e.target.value)}
-                  />
-                </div>
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Email</label>
+                    <input
+                      type="email"
+                      className={`auth-modal-input ${regErrors.email ? 'auth-modal-input--error' : ''}`}
+                      placeholder="example@email.com"
+                      value={regEmail}
+                      onChange={(e) => {
+                        setRegEmail(e.target.value);
+                        if (regErrors.email) setRegErrors((prev) => ({ ...prev, email: '' }));
+                      }}
+                    />
+                    {regErrors.email && (
+                      <div className="auth-modal-error">{regErrors.email}</div>
+                    )}
+                  </div>
 
-                <button type="submit" className="auth-modal-submit" disabled={submitting}>
-                  {submitting ? 'Đang đăng ký...' : 'Đăng ký'}
-                </button>
-              </form>
-            )}
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Số điện thoại</label>
+                    <input
+                      type="text"
+                      className={`auth-modal-input ${regErrors.soDienThoai ? 'auth-modal-input--error' : ''}`}
+                      placeholder="0901234567"
+                      value={regPhone}
+                      onChange={(e) => {
+                        setRegPhone(e.target.value);
+                        if (regErrors.soDienThoai) setRegErrors((prev) => ({ ...prev, soDienThoai: '' }));
+                      }}
+                    />
+                    {regErrors.soDienThoai && (
+                      <div className="auth-modal-error">{regErrors.soDienThoai}</div>
+                    )}
+                  </div>
+
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Ngày sinh (từ 18 tuổi)</label>
+                    <input
+                      type="date"
+                      className={`auth-modal-input ${regErrors.ngaySinh ? 'auth-modal-input--error' : ''}`}
+                      value={regDob}
+                      onChange={(e) => {
+                        setRegDob(e.target.value);
+                        if (regErrors.ngaySinh) setRegErrors((prev) => ({ ...prev, ngaySinh: '' }));
+                      }}
+                    />
+                    {regErrors.ngaySinh && (
+                      <div className="auth-modal-error">{regErrors.ngaySinh}</div>
+                    )}
+                  </div>
+
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">CCCD / Hộ chiếu</label>
+                    <input
+                      type="text"
+                      className={`auth-modal-input ${regErrors.cccdHoChieu ? 'auth-modal-input--error' : ''}`}
+                      placeholder="012345678901 hoặc B1234567"
+                      value={regIdCard}
+                      onChange={(e) => {
+                        setRegIdCard(e.target.value);
+                        if (regErrors.cccdHoChieu) setRegErrors((prev) => ({ ...prev, cccdHoChieu: '' }));
+                      }}
+                    />
+                    {regErrors.cccdHoChieu && (
+                      <div className="auth-modal-error">{regErrors.cccdHoChieu}</div>
+                    )}
+                  </div>
+
+                  <div className="auth-modal-field">
+                    <label className="auth-modal-label">Mật khẩu (tối thiểu 8 ký tự)</label>
+                    <div className="auth-modal-input-wrap">
+                      <input
+                        type={showRegPw ? 'text' : 'password'}
+                        className={`auth-modal-input auth-modal-input--pw ${regErrors.matKhau ? 'auth-modal-input--error' : ''}`}
+                        placeholder="Tạo mật khẩu"
+                        value={regPassword}
+                        onChange={(e) => {
+                          setRegPassword(e.target.value);
+                          if (regErrors.matKhau) setRegErrors((prev) => ({ ...prev, matKhau: '' }));
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="auth-modal-toggle-pw"
+                        onClick={() => setShowRegPw((prev) => !prev)}
+                      >
+                        {showRegPw ? 'Ẩn' : 'Hiện'}
+                      </button>
+                    </div>
+                    {regErrors.matKhau && (
+                      <div className="auth-modal-error">{regErrors.matKhau}</div>
+                    )}
+                  </div>
+
+                  <div className="auth-modal-field auth-modal-field--last">
+                    <label className="auth-modal-label">Nhập lại mật khẩu</label>
+                    <input
+                      type="password"
+                      className={`auth-modal-input ${regErrors.regConfirm ? 'auth-modal-input--error' : ''}`}
+                      placeholder="Nhập lại mật khẩu"
+                      value={regConfirm}
+                      onChange={(e) => {
+                        setRegConfirm(e.target.value);
+                        if (regErrors.regConfirm) setRegErrors((prev) => ({ ...prev, regConfirm: '' }));
+                      }}
+                    />
+                    {regErrors.regConfirm && (
+                      <div className="auth-modal-error">{regErrors.regConfirm}</div>
+                    )}
+                  </div>
+
+                  <button type="submit" className="auth-modal-submit" disabled={submitting}>
+                    {submitting ? 'Đang đăng ký...' : 'Đăng ký'}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}
