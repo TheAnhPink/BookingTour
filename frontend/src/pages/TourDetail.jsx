@@ -1,29 +1,35 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import axiosClient from '../api/axiosClient'; // Đảm bảo đúng đường dẫn tới axiosClient của bạn
+import axiosClient from '../api/axiosClient';
 import '../styles/tourDetail.css';
 
-// Hàm format tiền VNĐ
-const formatVND = (n) =>
-    n == null ? '—' : new Intl.NumberFormat('vi-VN').format(n) + ' đ';
-
-// Hàm format ngày
-const formatDate = (iso) =>
-    iso ? new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
-
-// Map mức độ vận động từ số (1-5) sang chữ
+// Các hàm format
+const formatVND = (n) => n == null ? '—' : new Intl.NumberFormat('vi-VN').format(n) + ' đ';
+const formatDate = (iso) => iso ? new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 const MUC_DO = { 1: 'Rất nhẹ', 2: 'Nhẹ', 3: 'Trung bình', 4: 'Cao', 5: 'Rất cao' };
 
 export default function TourDetail() {
-    const { maTour } = useParams(); // Lấy maTour từ URL (/tour/:maTour)
+    const params = useParams(); 
+    const maTour = params.maTour || params.id; 
     const navigate = useNavigate();
-
+    
+    // State cho Tour
     const [tour, setTour] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // Gọi API lấy chi tiết tour
+    // State cho Reviews
+    const [reviews, setReviews] = useState([]);
+    const [loadingReviews, setLoadingReviews] = useState(true);
+
     useEffect(() => {
+        if (!maTour) {
+            setError('Không tìm thấy mã Tour');
+            setLoading(false);
+            return;
+        }
+
+        // 1. Gọi API lấy chi tiết Tour
         setLoading(true);
         axiosClient.get(`/tour/${maTour}`)
             .then((res) => {
@@ -31,13 +37,26 @@ export default function TourDetail() {
                 setError(null);
             })
             .catch((err) => {
-                console.error(err);
-                // Backend trả về chuỗi lỗi (vd: "Không tìm thấy tour có mã: 99")
-                setError(err.response?.data || 'Không thể tải thông tin tour');
+                let msg = 'Không thể tải thông tin tour';
+                const data = err.response?.data;
+                if (typeof data === 'string') msg = data;
+                else if (data && typeof data === 'object' && data.message) msg = data.message;
+                setError(msg);
             })
-            .finally(() => {
-                setLoading(false);
-            });
+            .finally(() => setLoading(false));
+
+        // 2. Gọi API lấy Đánh giá (Reviews) của Tour này
+        setLoadingReviews(true);
+        axiosClient.get(`/danh-gia/tour/${maTour}`)
+            .then((res) => {
+                setReviews(res.data || []);
+            })
+            .catch((err) => {
+                console.error("Lỗi tải đánh giá:", err);
+                setReviews([]); // Lỗi thì để mảng rỗng
+            })
+            .finally(() => setLoadingReviews(false));
+
     }, [maTour]);
 
     if (loading) return <div className="loading-state">Đang tải thông tin tour...</div>;
@@ -48,23 +67,41 @@ export default function TourDetail() {
         </div>
     );
 
-    // Lấy ds lịch khởi hành
+    // ===== CHUẨN BỊ DỮ LIỆU =====
     const dsLich = tour.lichKhoiHanhs || [];
+    const maxGroupSize = dsLich.length > 0 ? Math.max(...dsLich.map(l => l.soChoToiDa)) : 'Đang cập nhật';
+    const khachSanDauTien = dsLich.length > 0 ? dsLich[0].tenKhachSan : null;
+    const hangSao = dsLich.length > 0 ? dsLich[0].hangSaoKhachSan : null;
     
-    // Tính tổng số chỗ còn lại
-    const tongChoConLai = dsLich.reduce((sum, item) => sum + (item.soChoConLai || 0), 0);
-    const hetChoTatCa = dsLich.length > 0 && tongChoConLai === 0;
+    // Tính điểm đánh giá trung bình
+    const avgRating = reviews.length > 0 
+        ? (reviews.reduce((sum, r) => sum + r.soSao, 0) / reviews.length).toFixed(1)
+        : '5.0';
+
+    const highlights = [
+        `Thời gian: ${tour.thoiLuong}`,
+        `Phương tiện: ${tour.phuongTien}`,
+        `Điểm đến: ${tour.diemDen}`,
+        khachSanDauTien ? `Lưu trú tại ${khachSanDauTien} ${hangSao ? `(${hangSao}★)` : ''}` : null
+    ].filter(Boolean);
+
+    const inclusions = {
+        meals: "Bao gồm các bữa ăn theo chương trình tour",
+        accommodations: khachSanDauTien ? `${khachSanDauTien} ${hangSao ? `(${hangSao} sao)` : ''}` : "Khách sạn tiêu chuẩn",
+        culturalExperiences: ["Tham quan các danh lam thắng cảnh nổi tiếng", "Trải nghiệm văn hóa bản địa độc đáo"],
+        culinaryInclusions: ["Thưởng thức đặc sản địa phương", "Tiệc tối theo chương trình"]
+    };
 
     return (
         <div className="tour-detail-page">
-            {/* Hero Section */}
+            {/* 1. HERO SECTION */}
             <section className="tour-hero" style={{ backgroundImage: `url(${tour.hinhAnhChinh})` }}>
                 <div className="hero-overlay">
                     <div className="container">
                         <div className="hero-badges">
                             <span className="badge-new">New Tour</span>
-                            <span className="badge-style">{tour.tenLoaiTour || 'Tour'}</span>
-                            {hetChoTatCa && <span className="badge-style" style={{background:'red'}}>Hết chỗ</span>}
+                            <span className="badge-style">{tour.tenLoaiTour || 'Classic'}</span>
+                            <span className="badge-style">Holiday</span>
                         </div>
                         <h1>{tour.tenTour}</h1>
                         <p className="hero-location">📍 {tour.diemDen}</p>
@@ -72,7 +109,7 @@ export default function TourDetail() {
                 </div>
             </section>
 
-            {/* Quick Info Bar */}
+            {/* 2. QUICK INFO BAR */}
             <div className="quick-info-bar">
                 <div className="container quick-info-grid">
                     <div className="info-item">
@@ -81,119 +118,254 @@ export default function TourDetail() {
                     </div>
                     <div className="info-item">
                         <span className="info-label">GROUP SIZE</span>
-                        <span className="info-value">
-                            {dsLich.length > 0 ? Math.max(...dsLich.map(l => l.soChoToiDa)) : 'Đang cập nhật'}
-                        </span>
+                        <span className="info-value">{maxGroupSize}</span>
                     </div>
                     <div className="info-item">
                         <span className="info-label">FROM (PER PERSON*)</span>
                         <span className="info-value price">{formatVND(tour.giaNguoiLon)}</span>
                     </div>
                     <div className="info-item">
-                        <span className="info-label">TRANSPORT</span>
-                        <span className="info-value">{tour.phuongTien}</span>
+                        <span className="info-label">REVIEWS</span>
+                        <span className="info-value">⭐ {avgRating} ({reviews.length} đánh giá)</span>
                     </div>
                     <div className="info-item">
                         <span className="info-label">ACTIVITY LEVEL</span>
-                        <span className="info-value">{MUC_DO[tour.mucDoVanDong] || '—'}</span>
+                        <span className="info-value">{MUC_DO[tour.mucDoVanDong] || 'Trung bình'}</span>
                     </div>
                     <div className="info-item">
-                        <span className="info-label">REMAINING SLOTS</span>
-                        <span className="info-value" style={{ color: hetChoTatCa ? 'red' : 'green' }}>
-                            {tongChoConLai} chỗ
-                        </span>
+                        <span className="info-label">MEALS</span>
+                        <span className="info-value">Theo chương trình</span>
+                    </div>
+                    <div className="info-item">
+                        <span className="info-label">TRAVEL STYLE</span>
+                        <span className="info-value">{tour.tenLoaiTour || 'Khám phá'}</span>
                     </div>
                 </div>
             </div>
 
             <div className="container tour-detail-content">
-                {/* Tour Overview */}
+                {/* 3. TOUR OVERVIEW */}
                 <section className="detail-section">
                     <h2>Tour Overview</h2>
-                    <p>{tour.moTa || 'Đang cập nhật mô tả...'}</p>
+                    <p style={{ fontSize: '16px', lineHeight: '1.8', color: '#444' }}>
+                        {tour.moTa || 'Đang cập nhật mô tả...'}
+                    </p>
                 </section>
 
-                {/* Gallery (Thay thế Highlights vì backend không có) */}
+                {/* 4. HIGHLIGHTS */}
+                <section className="detail-section">
+                    <h2>Highlights</h2>
+                    <div className="highlights-grid">
+                        {highlights.map((item, index) => (
+                            <div key={index} className="highlight-item">
+                                <span className="highlight-icon">✓</span>
+                                <span>{item}</span>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+
+                {/* 5. INCLUSIONS */}
+                <section className="detail-section">
+                    <h2>Inclusions & Featured Experiences</h2>
+                    <div className="inclusions-grid">
+                        <div className="inclusion-card">
+                            <h3>🍽️ Meals</h3>
+                            <p>{inclusions.meals}</p>
+                        </div>
+                        <div className="inclusion-card">
+                            <h3>🏨 Accommodations</h3>
+                            <p>{inclusions.accommodations}</p>
+                        </div>
+                        <div className="inclusion-card">
+                            <h3>🎭 Cultural Experiences</h3>
+                            <ul>
+                                {inclusions.culturalExperiences.map((exp, i) => <li key={i}>{exp}</li>)}
+                            </ul>
+                        </div>
+                        <div className="inclusion-card">
+                            <h3>🍷 Culinary Inclusions</h3>
+                            <ul>
+                                {inclusions.culinaryInclusions.map((exp, i) => <li key={i}>{exp}</li>)}
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                {/* 6. GALLERY */}
                 {tour.anhs && tour.anhs.length > 0 && (
                     <section className="detail-section">
                         <h2>Gallery</h2>
-                        <div className="highlights-grid">
+                        <div className="gallery-grid">
                             {tour.anhs.map((img, index) => (
-                                <div key={index} className="highlight-item" style={{ padding: 0, overflow: 'hidden' }}>
-                                    <img src={img} alt="Tour" style={{ width: '100%', height: '150px', objectFit: 'cover', borderRadius: '8px' }} />
+                                <div key={index} className="gallery-item">
+                                    <img src={img} alt={`Tour - ${index}`} />
                                 </div>
                             ))}
                         </div>
                     </section>
                 )}
 
-                {/* Itinerary */}
-                {tour.lichTrinhs && tour.lichTrinhs.length > 0 && (
-                    <section className="detail-section">
-                        <h2>Itinerary</h2>
-                        <div className="itinerary-list">
-                            {tour.lichTrinhs.map((lt) => (
-                                <div key={lt.ngayThu} className="itinerary-item">
-                                    <div className="itinerary-day">Day {lt.ngayThu}</div>
+                {/* 7. ITINERARY */}
+                <section className="detail-section">
+                    <h2>Itinerary</h2>
+                    <div className="itinerary-list">
+                        {tour.lichTrinhs && tour.lichTrinhs.length > 0 ? (
+                            tour.lichTrinhs.map((lt) => (
+                                <div key={lt.ngayThu} className="itinerary-item collette-style">
+                                    <div className="itinerary-day">
+                                        Day {lt.ngayThu}
+                                    </div>
                                     <div className="itinerary-content">
                                         <h4>{lt.tieuDe}</h4>
                                         <p>{lt.noiDung}</p>
+                                        <div className="itinerary-meta">
+                                            <span>🏨 {khachSanDauTien || 'Khách sạn tiêu chuẩn'}</span>
+                                            <span>🍽️ {lt.ngayThu === 1 ? 'Bữa tối (D)' : 'Bữa sáng (B), Bữa trưa (L), Bữa tối (D)'}</span>
+                                        </div>
                                     </div>
+                                </div>
+                            ))
+                        ) : (
+                            <p style={{ color: '#666', fontStyle: 'italic' }}>Lịch trình chi tiết cho tour này đang được cập nhật.</p>
+                        )}
+                    </div>
+                </section>
+
+                {/* 8. TOUR DATES & PRICING */}
+                <section className="detail-section">
+                    <h2>Tour Dates & Pricing</h2>
+                    <div className="tour-dates-table-wrapper">
+                        <table className="tour-dates-table">
+                            <thead>
+                                <tr>
+                                    <th>Start Date</th>
+                                    <th>End Date</th>
+                                    <th>Accommodation</th>
+                                    <th>Availability</th>
+                                    <th>Price From</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {dsLich.length > 0 ? (
+                                    dsLich.map((l) => {
+                                        const conCho = l.soChoConLai > 0;
+                                        return (
+                                            <tr key={l.maLichKH}>
+                                                <td className="fw-bold">{formatDate(l.ngayKhoiHanh)}</td>
+                                                <td>{formatDate(l.ngayKetThuc)}</td>
+                                                <td>{l.tenKhachSan} {l.hangSaoKhachSan ? `(${l.hangSaoKhachSan}★)` : ''}</td>
+                                                <td>
+                                                    <span className={`status-badge ${conCho ? 'available' : 'sold-out'}`}>
+                                                        {conCho ? `Còn ${l.soChoConLai} chỗ` : 'Hết chỗ'}
+                                                    </span>
+                                                </td>
+                                                <td className="fw-bold text-primary">{formatVND(tour.giaNguoiLon)}</td>
+                                                <td>
+                                                    <button 
+                                                        className="btn-book-table" 
+                                                        disabled={!conCho}
+                                                        onClick={() => navigate(`/booking/${maTour}?maLichKH=${l.maLichKH}`)}
+                                                    >
+                                                        Book Now
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                ) : (
+                                    <tr>
+                                        <td colSpan="6" style={{ textAlign: 'center' }}>Hiện tại chưa có lịch khởi hành nào được mở bán.</td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                {/* 9. ENHANCE YOUR TOUR (Giữ nguyên mẫu quảng cáo) */}
+                <section className="detail-section">
+                    <h2>Enhance Your Tour</h2>
+                    <div className="enhance-tour-grid">
+                        <div className="enhance-card">
+                            <img src="https://images.unsplash.com/photo-1542314831-c6a4d1424b1b?w=600&q=80" alt="Pre Night" />
+                            <div className="enhance-content">
+                                <h4>Pre-Night Stay</h4>
+                                <p>Arrive a day early to relax and adjust to the local time. Includes hotel and breakfast.</p>
+                            </div>
+                        </div>
+                        <div className="enhance-card">
+                            <img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80" alt="Post Night" />
+                            <div className="enhance-content">
+                                <h4>Post-Night Stay</h4>
+                                <p>Extend your stay by one night at the end of the tour to explore at your own pace.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                {/* 10. REVIEWS (Lấy dữ liệu thật 100%) */}
+                <section className="detail-section">
+                    <h2>Reviews</h2>
+                    {loadingReviews ? (
+                        <p>Đang tải đánh giá...</p>
+                    ) : reviews.length > 0 ? (
+                        <div className="reviews-wrapper">
+                            {reviews.map((r, index) => (
+                                <div key={index} className="review-card">
+                                    <div className="review-header">
+                                        <div className="reviewer-info">
+                                            <strong>{r.tenNguoiDung}</strong>
+                                            <span className="review-date">{formatDate(r.ngayTao)}</span>
+                                        </div>
+                                        <div className="review-stars">
+                                            {'⭐'.repeat(r.soSao)}
+                                        </div>
+                                    </div>
+                                    <p className="review-text">"{r.binhLuan}"</p>
                                 </div>
                             ))}
                         </div>
-                    </section>
-                )}
+                    ) : (
+                        <p style={{ color: '#666', fontStyle: 'italic' }}>Chưa có đánh giá nào cho tour này.</p>
+                    )}
+                </section>
 
-                {/* CÁC ĐỢT KHỞI HÀNH (Bắt buộc phải có để đặt tour) */}
-                {dsLich.length > 0 && (
-                    <section className="detail-section">
-                        <h2>Available Departures</h2>
-                        <div className="itinerary-list">
-                            {dsLich.map((l) => {
-                                const conCho = l.soChoConLai > 0;
-                                return (
-                                    <div key={l.maLichKH} className="itinerary-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div>
-                                            <div className="itinerary-day" style={{ marginBottom: '8px' }}>
-                                                {formatDate(l.ngayKhoiHanh)} - {formatDate(l.ngayKetThuc)}
-                                            </div>
-                                            <div style={{ fontSize: '14px', color: '#555' }}>
-                                                🏨 {l.tenKhachSan || 'Đang cập nhật'} {l.hangSaoKhachSan ? `(${l.hangSaoKhachSan}★)` : ''} <br/>
-                                                <span style={{ color: conCho ? 'green' : 'red' }}>
-                                                    {conCho ? `Còn ${l.soChoConLai}/${l.soChoToiDa} chỗ` : 'Đã hết chỗ'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <button 
-                                            className="btn btn-primary" 
-                                            disabled={!conCho}
-                                            onClick={() => navigate(`/booking/${tour.maTour}?maLichKH=${l.maLichKH}`)}
-                                        >
-                                            {conCho ? 'Chọn đợt này' : 'Hết chỗ'}
-                                        </button>
-                                    </div>
-                                );
-                            })}
+                {/* 11. ESSENTIAL INFO */}
+                <section className="detail-section">
+                    <h2>Essential Tour Information</h2>
+                    <div className="essential-info-grid">
+                        <div className="info-box">
+                            <span className="icon">💪</span>
+                            <h4>Activity Level</h4>
+                            <p>This tour requires {MUC_DO[tour.mucDoVanDong]?.toLowerCase() || 'moderate'} physical activity, including walking over uneven surfaces.</p>
                         </div>
-                    </section>
-                )}
+                        <div className="info-box">
+                            <span className="icon">🛂</span>
+                            <h4>Documents</h4>
+                            <p>Please ensure you have a valid ID or Passport for travel. Check visa requirements for your destination.</p>
+                        </div>
+                        <div className="info-box">
+                            <span className="icon">🎒</span>
+                            <h4>Packing Tips</h4>
+                            <p>Comfortable walking shoes, weather-appropriate clothing, and a reusable water bottle are recommended.</p>
+                        </div>
+                    </div>
+                </section>
 
-                {/* CTA Section */}
+                {/* 12. FINAL CTA */}
                 <section className="detail-section cta-section">
                     <h2>Ready to Book?</h2>
                     <p>Contact us to reserve your spot on this tour.</p>
                     <div className="cta-buttons">
                         <button 
                             className="btn btn-primary btn-lg" 
-                            disabled={dsLich.length === 0 || hetChoTatCa}
+                            disabled={dsLich.length === 0}
                             onClick={() => {
                                 const dotDauTien = dsLich.find(l => l.soChoConLai > 0);
-                                if (dotDauTien) {
-                                    navigate(`/booking/${tour.maTour}?maLichKH=${dotDauTien.maLichKH}`);
-                                } else {
-                                    alert('Hiện tại tour này đã hết chỗ!');
-                                }
+                                if (dotDauTien) navigate(`/booking/${maTour}?maLichKH=${dotDauTien.maLichKH}`);
+                                else alert('Hiện tại tour này đã hết chỗ!');
                             }}
                         >
                             Book Now
@@ -201,6 +373,7 @@ export default function TourDetail() {
                         <button className="btn btn-outline btn-lg">Request a Quote</button>
                     </div>
                 </section>
+
             </div>
         </div>
     );

@@ -1,0 +1,151 @@
+.payment-container {
+    min-height: 85vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f6f9;
+    padding: 30px 16px;
+}
+
+.payment-card {
+    background: #ffffff;
+    max-width: 480px;
+    width: 100%;
+    border-radius: 16px;
+    padding: 36px 28px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(10, 25, 47, 0.08);
+    border: 1px solid #e5e9f0;
+}
+
+.payment-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #005a8c;
+    background: #e6f4fa;
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+}
+
+.qr-wrapper {
+    margin: 20px auto;
+    padding: 14px;
+    border: 2px dashed #cbd2d9;
+    border-radius: 12px;
+    display: inline-block;
+    background: #fff;
+}
+
+.qr-image {
+    width: 240px;
+    height: 240px;
+    object-fit: contain;
+    display: block;
+}
+
+.payment-info-list, .receipt-box {
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 16px;
+    margin: 18px 0;
+    text-align: left;
+}
+
+.payment-info-list div, .receipt-box div {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 14.5px;
+}
+
+.payment-info-list div:last-child, .receipt-box div:last-child {
+    margin-bottom: 0;
+}
+
+.amount {
+    color: #c81e1e;
+    font-size: 17px;
+}
+
+.waiting-status {
+    font-size: 13.5px;
+    color: #b45309;
+    font-weight: 600;
+    margin-top: 12px;
+}
+
+.btn-demo-confirm {
+    margin-top: 18px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: 1px solid #14804a;
+    background: #ecfdf5;
+    color: #14804a;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* ========== ANIMATION DẤU TÍCH XANH ========== */
+.checkmark-circle {
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 18px;
+}
+
+.checkmark {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: block;
+    stroke-width: 3;
+    stroke: #16a34a;
+    stroke-miterlimit: 10;
+    animation: scaleUp 0.35s ease-in-out forwards;
+}
+
+.checkmark__circle {
+    stroke-dasharray: 166;
+    stroke-dashoffset: 166;
+    stroke-width: 3;
+    stroke: #16a34a;
+    fill: #dcfce7;
+    animation: stroke 0.5s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.checkmark__check {
+    transform-origin: 50% 50%;
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+    animation: stroke 0.35s cubic-bezier(0.65, 0, 0.45, 1) 0.4s forwards;
+}
+
+@keyframes stroke {
+    100% { stroke-dashoffset: 0; }
+}
+
+@keyframes scaleUp {
+    0% { transform: scale(0.8); }
+    100% { transform: scale(1); }
+}
+
+.badge-paid {
+    background: #dcfce7;
+    color: #15803d;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.btn-home {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 12px 28px;
+    background: #005a8c;
+    color: #fff;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 600;
+}

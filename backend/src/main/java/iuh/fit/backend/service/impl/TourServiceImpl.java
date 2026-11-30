@@ -35,8 +35,9 @@ public class TourServiceImpl implements TourService {
         this.lichTrinhTourRepository = lichTrinhTourRepository;
         this.lichKhoiHanhRepository = lichKhoiHanhRepository;
     }
+
     @Override
-    public Page<TourDTO> getTours(String tenTim, Long maLoaiTim, BigDecimal giaMin,
+    public Page<TourDTO> getTours(String tenTim, Long maLoaiTim, String phongCach, BigDecimal giaMin,
                                   BigDecimal giaMax, LocalDate ngayKH, LocalDate ngayKT,
                                   int trang, int size) {
 
@@ -46,22 +47,26 @@ public class TourServiceImpl implements TourService {
         // nếu rỗng hoặc toàn khoảng trắng thì gán null để Repo bỏ qua điều kiện này
         String searchKeyword = (tenTim != null && !tenTim.trim().isEmpty()) ? tenTim.trim() : null;
 
+        // Xử lý phongCach (nếu rỗng thì gán null)
+        String searchPhongCach = (phongCach != null && !phongCach.trim().isEmpty()) ? phongCach.trim() : null;
 
-        Page<Tour> pageTour= tourRepository.getTours(searchKeyword, maLoaiTim, giaMin, giaMax, ngayKH, ngayKT, pageable);
+        // Truyền searchPhongCach vào Repository
+        Page<Tour> pageTour = tourRepository.getTours(searchKeyword, maLoaiTim, searchPhongCach, giaMin, giaMax, ngayKH, ngayKT, pageable);
 
-        return pageTour.map(tour-> new TourDTO(
+        return pageTour.map(tour -> new TourDTO(
                 tour.getMaTour(),
                 tour.getTenTour(),
                 tour.getDiemDen(),
                 tour.getGiaNguoiLon(),
                 tour.getHinhAnhChinh(),
-                tour.getLoaiTour()!= null ? tour.getLoaiTour().getTenLoai(): "Chưa phân loại tour"
+                tour.getLoaiTour() != null ? tour.getLoaiTour().getTenLoai() : "Chưa phân loại tour"
         ));
     }
+
     @Override
     public ChiTietTourDTO getChiTietTour(Long maTour){
         Tour tour= tourRepository.findById(maTour).orElseThrow(()-> new RuntimeException("Không tìm thấy tour có mã: "+ maTour));
-        // láy các ảnh cua tour
+        // lấy các ảnh của tour
         List<String> anhs= anhTourRepository.findByTour_MaTour(maTour)
                 .stream().map(at->at.getDuongDan()).collect(Collectors.toList());
         // Lấy lịch trình của tour
@@ -91,7 +96,6 @@ public class TourServiceImpl implements TourService {
         }
         return tourRepository.save(t);
     }
-
 
     @Override
     public boolean delete(Long maTour) {

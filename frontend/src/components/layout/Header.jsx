@@ -1,10 +1,23 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import '../../styles/layout.css'; 
+import '../../styles/layout.css';
 
 export default function Header() {
-    // State để kiểm soát việc hiển thị thanh Top Bar
     const [showTopBar, setShowTopBar] = useState(true);
+
+    const [authOpen, setAuthOpen] = useState(false);
+    const [authTab, setAuthTab] = useState('login');
+    const [authNotice, setAuthNotice] = useState(null);
+
+    const [loginEmail, setLoginEmail] = useState('');
+    const [loginPassword, setLoginPassword] = useState('');
+    const [showLoginPw, setShowLoginPw] = useState(false);
+
+    const [regName, setRegName] = useState('');
+    const [regEmail, setRegEmail] = useState('');
+    const [regPassword, setRegPassword] = useState('');
+    const [regConfirm, setRegConfirm] = useState('');
+    const [showRegPw, setShowRegPw] = useState(false);
 
     useEffect(() => {
         let lastScrollY = window.scrollY;
@@ -12,12 +25,9 @@ export default function Header() {
         const handleScroll = () => {
             const currentScrollY = window.scrollY;
 
-            // Nếu cuộn LÊN và vị trí chuột còn gần đầu trang (dưới 150px)
             if (currentScrollY < lastScrollY && currentScrollY < 150) {
                 setShowTopBar(true);
-            } 
-            // Nếu cuộn XUỐNG
-            else if (currentScrollY > lastScrollY) {
+            } else if (currentScrollY > lastScrollY) {
                 setShowTopBar(false);
             }
 
@@ -28,15 +38,86 @@ export default function Header() {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
+    useEffect(() => {
+        if (!authOpen) return;
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setAuthOpen(false);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [authOpen]);
+
+    function openAuthModal(tab = 'login') {
+        setAuthNotice(null);
+        setAuthTab(tab);
+        setAuthOpen(true);
+    }
+
+    function switchAuthTab(tab) {
+        setAuthNotice(null);
+        setAuthTab(tab);
+    }
+
+    function handleLoginSubmit(e) {
+        e.preventDefault();
+        if (!loginEmail.trim() || !loginPassword) {
+            setAuthNotice({
+                type: 'error',
+                text: 'Vui lòng nhập email/tên đăng nhập và mật khẩu.',
+            });
+            return;
+        }
+        setAuthNotice({
+            type: 'success',
+            text: 'Xem trước giao diện: form đăng nhập đã hợp lệ.',
+        });
+    }
+
+    function handleRegisterSubmit(e) {
+        e.preventDefault();
+        if (!regName.trim() || !regEmail.trim() || !regPassword) {
+            setAuthNotice({
+                type: 'error',
+                text: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu.',
+            });
+            return;
+        }
+        if (regPassword.length < 6) {
+            setAuthNotice({
+                type: 'error',
+                text: 'Mật khẩu phải có ít nhất 6 ký tự.',
+            });
+            return;
+        }
+        if (regPassword !== regConfirm) {
+            setAuthNotice({
+                type: 'error',
+                text: 'Mật khẩu nhập lại không khớp.',
+            });
+            return;
+        }
+        setAuthNotice({
+            type: 'success',
+            text: 'Xem trước giao diện: form đăng ký đã hợp lệ.',
+        });
+    }
+
     return (
         <header className="header">
-            {/* ==========================================
-                THANH TOP BAR (LOG IN / SIGN UP) - ẨN/HIỆN KHI SCROLL
-            ========================================== */}
             <div className={`top-bar ${showTopBar ? 'show' : 'hide'}`}>
                 <div className="container top-bar-inner">
                     <div className="top-bar-right">
-                        <a href="#" className="login-link">Log In / Sign Up</a>
+                        <button
+                            type="button"
+                            className="login-link"
+                            onClick={() => openAuthModal('login')}
+                        >
+                            Log In / Sign Up
+                        </button>
                         <div className="language-selector">
                             <span>🇺🇸</span> US <span>›</span>
                         </div>
@@ -44,18 +125,12 @@ export default function Header() {
                 </div>
             </div>
 
-            {/* ==========================================
-                THANH HEADER CHÍNH (MENU, LOGO)
-            ========================================== */}
             <div className="container header-inner">
-                {/* Logo */}
                 <Link to="/" className="logo">
                     Collette
                 </Link>
 
-                {/* Menu */}
                 <nav className="nav">
-                    {/* 1. OUR TOURS DROPDOWN */}
                     <div className="nav-dropdown">
                         <a href="#" className="nav-link">Our Tours ▾</a>
                         <div className="mega-menu">
@@ -70,7 +145,7 @@ export default function Header() {
                                 <div className="mega-content-header">
                                     <h3>New Tours</h3>
                                     <div className="mega-actions">
-                                        <button className="btn-learn-more">Learn More</button>
+                                        <button type="button" className="btn-learn-more">Learn More</button>
                                         <Link to="/find-your-tour" className="btn-view-all" style={{ textDecoration: 'none', display: 'inline-block' }}>
                                             View All Tours
                                         </Link>
@@ -90,7 +165,6 @@ export default function Header() {
 
                     <a href="#" className="nav-link">Destinations</a>
 
-                    {/* 2. WAYS TO TRAVEL DROPDOWN */}
                     <div className="nav-dropdown">
                         <a href="#" className="nav-link">Ways to Travel ▾</a>
                         <div className="mega-menu">
@@ -114,9 +188,8 @@ export default function Header() {
                                 </ul>
                             </div>
                         </div>
-                    </div>  
+                    </div>
 
-                    {/* 3. WHY COLLETTE DROPDOWN */}
                     <div className="nav-dropdown">
                         <a href="#" className="nav-link">Why Collette ▾</a>
                         <div className="mega-menu">
@@ -144,8 +217,7 @@ export default function Header() {
                             </div>
                         </div>
                     </div>
-                    
-                    {/* 4. TRAVEL PLANNING DROPDOWN */}
+
                     <div className="nav-dropdown">
                         <a href="#" className="nav-link">Travel Planning ▾</a>
                         <div className="mega-menu">
@@ -174,7 +246,6 @@ export default function Header() {
                     <Link className="nav-link" to="/deals">Deals</Link>
                 </nav>
 
-                {/* Khu vực bên phải (Điện thoại & Tìm kiếm) */}
                 <div className="header-actions">
                     <div className="header-phone">
                         <span>📞 0816969671</span>
@@ -188,6 +259,160 @@ export default function Header() {
                     </a>
                 </div>
             </div>
+
+            {authOpen && (
+                <div className="auth-modal-backdrop" onClick={() => setAuthOpen(false)}>
+                    <div className="auth-modal-card" onClick={(e) => e.stopPropagation()}>
+                        <div className="auth-modal-header">
+                            <div>
+                                <h3 className="auth-modal-title">
+                                    {authTab === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
+                                </h3>
+                                <p className="auth-modal-subtitle">
+                                    {authTab === 'login'
+                                        ? 'Chào mừng bạn trở lại'
+                                        : 'Tạo tài khoản mới để đặt tour'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className="auth-modal-close"
+                                onClick={() => setAuthOpen(false)}
+                                aria-label="Đóng"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="auth-modal-tabs">
+                            <button
+                                type="button"
+                                className={`auth-modal-tab ${authTab === 'login' ? 'is-active' : ''}`}
+                                onClick={() => switchAuthTab('login')}
+                            >
+                                Đăng nhập
+                            </button>
+                            <button
+                                type="button"
+                                className={`auth-modal-tab ${authTab === 'register' ? 'is-active' : ''}`}
+                                onClick={() => switchAuthTab('register')}
+                            >
+                                Đăng ký
+                            </button>
+                        </div>
+
+                        {authNotice && (
+                            <div
+                                className={`auth-modal-alert ${
+                                    authNotice.type === 'error'
+                                        ? 'auth-modal-alert--error'
+                                        : 'auth-modal-alert--success'
+                                }`}
+                            >
+                                {authNotice.text}
+                            </div>
+                        )}
+
+                        {authTab === 'login' ? (
+                            <form onSubmit={handleLoginSubmit} noValidate>
+                                <div className="auth-modal-field">
+                                    <label className="auth-modal-label">Email hoặc tên đăng nhập</label>
+                                    <input
+                                        type="text"
+                                        className="auth-modal-input"
+                                        placeholder="example@email.com"
+                                        value={loginEmail}
+                                        onChange={(e) => setLoginEmail(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="auth-modal-field auth-modal-field--last">
+                                    <label className="auth-modal-label">Mật khẩu</label>
+                                    <div className="auth-modal-input-wrap">
+                                        <input
+                                            type={showLoginPw ? 'text' : 'password'}
+                                            className="auth-modal-input auth-modal-input--pw"
+                                            placeholder="Nhập mật khẩu"
+                                            value={loginPassword}
+                                            onChange={(e) => setLoginPassword(e.target.value)}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="auth-modal-toggle-pw"
+                                            onClick={() => setShowLoginPw((prev) => !prev)}
+                                        >
+                                            {showLoginPw ? 'Ẩn' : 'Hiện'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="submit" className="auth-modal-submit">
+                                    Đăng nhập
+                                </button>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleRegisterSubmit} noValidate>
+                                <div className="auth-modal-field">
+                                    <label className="auth-modal-label">Họ và tên</label>
+                                    <input
+                                        type="text"
+                                        className="auth-modal-input"
+                                        placeholder="Nguyễn Văn A"
+                                        value={regName}
+                                        onChange={(e) => setRegName(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="auth-modal-field">
+                                    <label className="auth-modal-label">Email</label>
+                                    <input
+                                        type="email"
+                                        className="auth-modal-input"
+                                        placeholder="example@email.com"
+                                        value={regEmail}
+                                        onChange={(e) => setRegEmail(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="auth-modal-field">
+                                    <label className="auth-modal-label">Mật khẩu (tối thiểu 6 ký tự)</label>
+                                    <div className="auth-modal-input-wrap">
+                                        <input
+                                            type={showRegPw ? 'text' : 'password'}
+                                            className="auth-modal-input auth-modal-input--pw"
+                                            placeholder="Tạo mật khẩu"
+                                            value={regPassword}
+                                            onChange={(e) => setRegPassword(e.target.value)}
+                                        />
+                                        <button
+                                            type="button"
+                                            className="auth-modal-toggle-pw"
+                                            onClick={() => setShowRegPw((prev) => !prev)}
+                                        >
+                                            {showRegPw ? 'Ẩn' : 'Hiện'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="auth-modal-field auth-modal-field--last">
+                                    <label className="auth-modal-label">Nhập lại mật khẩu</label>
+                                    <input
+                                        type="password"
+                                        className="auth-modal-input"
+                                        placeholder="Nhập lại mật khẩu"
+                                        value={regConfirm}
+                                        onChange={(e) => setRegConfirm(e.target.value)}
+                                    />
+                                </div>
+
+                                <button type="submit" className="auth-modal-submit">
+                                    Đăng ký
+                                </button>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            )}
         </header>
     );
 }

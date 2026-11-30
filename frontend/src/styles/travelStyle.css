@@ -1,21 +1,33 @@
 /* ==========================================
-   1. HERO SECTION (Ảnh bìa)
+   1. HERO SECTION (Sửa lỗi tràn lớp đen)
    ========================================== */
 .style-hero {
     position: relative;
-    height: 60vh;
-    min-height: 480px;
+    height: 500px; /* Ép chiều cao cố định */
     background-size: cover;
     background-position: center;
     display: flex;
-    align-items: flex-end; /* Đẩy nội dung xuống dưới */
+    align-items: flex-end; 
     color: #fff;
+    overflow: hidden; /* QUAN TRỌNG: Nhốt lớp đen không cho tràn xuống */
 }
 
 .style-hero .hero-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
     width: 100%;
+    height: 100%; /* Chỉ phủ đúng bằng khung ảnh */
     padding: 60px 0 40px 0;
     background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+    display: flex;
+    align-items: flex-end;
+}
+
+.style-hero .hero-overlay .container {
+    width: 100%;
+    position: relative;
+    z-index: 2;
 }
 
 .style-hero h1 {
@@ -36,14 +48,14 @@
 }
 
 /* ==========================================
-   2. QUICK INFO BAR (Thanh thông tin nhanh)
+   2. QUICK INFO BAR
    ========================================== */
 .quick-info-bar {
     background: #fff;
     border-bottom: 1px solid #eee;
     padding: 20px 0;
     position: sticky;
-    top: 80px; /* Bám dưới Header */
+    top: 80px;
     z-index: 50;
     box-shadow: 0 4px 15px rgba(0,0,0,0.05);
 }
@@ -77,7 +89,7 @@
 }
 
 /* ==========================================
-   3. FEATURES SECTION (Tại sao chọn chúng tôi)
+   3. FEATURES SECTION
    ========================================== */
 .style-features {
     background: #f8f9fa;
@@ -133,7 +145,7 @@
 }
 
 /* ==========================================
-   4. MOMENTS SECTION (Khoảnh khắc đáng nhớ)
+   4. MOMENTS SECTION
    ========================================== */
 .style-moments {
     background: #fff;
@@ -189,7 +201,7 @@
 .moment-duration {
     display: inline-block;
     align-self: flex-start;
-    background: #f4b400; /* Màu vàng Gold */
+    background: #f4b400;
     color: #1a2b3c;
     font-size: 12px;
     font-weight: 700;
@@ -214,10 +226,10 @@
 }
 
 /* ==========================================
-   5. CTA SECTION (Kêu gọi hành động)
+   5. CTA SECTION
    ========================================== */
 .style-cta {
-    background: #005a8c; /* Màu xanh chủ đạo */
+    background: #005a8c;
     color: #fff;
     padding: 80px 0;
 }
@@ -253,7 +265,187 @@
 }
 
 /* ==========================================
-   6. RESPONSIVE (Giao diện trên Mobile)
+   6. COLLETTE OUR VALUES LAYOUT
+   ========================================== */
+.collette-page-wrapper {
+    background-color: #ffffff;
+    width: 100%;
+    min-height: 100vh;
+}
+
+.collette-main-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+.collette-intro-section {
+    text-align: center;
+    padding: 60px 0 40px 0;
+}
+
+.collette-intro-section p {
+    font-size: 1.2rem;
+    line-height: 1.8;
+    color: #333;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.collette-heading-section {
+    text-align: center;
+    padding: 20px 0 60px 0;
+}
+
+.collette-heading-section h2 {
+    font-size: 2.5rem;
+    color: #1a2b3c;
+    margin-bottom: 20px;
+    font-family: 'Playfair Display', serif;
+}
+
+.collette-heading-section p {
+    font-size: 1.1rem;
+    color: #555;
+    line-height: 1.7;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.collette-values-section {
+    padding: 20px 0 80px 0;
+}
+
+.collette-value-row {
+    display: flex;
+    align-items: center;
+    gap: 50px;
+    margin-bottom: 80px;
+}
+
+.collette-value-row.reverse {
+    flex-direction: row-reverse;
+}
+
+.collette-value-row.bg-light {
+   background-color: #edeeee;
+    
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    
+    padding: 60px max(20px, calc(50vw - 600px + 20px));
+    
+    border-radius: 0; /* Bỏ bo góc vì đã tràn viền */
+    box-shadow: none;
+    box-sizing: border-box;
+}
+
+.collette-value-image {
+    flex: 1;
+}
+
+.collette-value-image img {
+    width: 100%;
+    height: 450px;
+    object-fit: cover;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.collette-value-row.bg-light .collette-value-image img {
+    height: 100%;
+    min-height: 400px;
+}
+
+.collette-value-content {
+    flex: 1;
+}
+
+.collette-value-content h3 {
+    font-size: 2rem;
+    color: #1a2b3c;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.collette-icon {
+    color: #1a2b3c;
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.collette-value-content h4 {
+    font-size: 1.2rem;
+    color: #333;
+    margin-bottom: 25px;
+    font-weight: 500;
+}
+
+.collette-value-content ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.collette-value-content li {
+    font-size: 1.05rem;
+    color: #444;
+    margin-bottom: 15px;
+    padding-left: 35px;
+    position: relative;
+    line-height: 1.5;
+}
+
+.collette-value-content li::before {
+    content: '▶';
+    position: absolute;
+    left: 0;
+    top: 2px;
+    color: #f4b400;
+    font-size: 1.2rem;
+}
+
+.collette-legacy-section {
+    text-align: center;
+    padding: 40px 0 100px 0;
+    border-top: 1px solid #eaeaea;
+}
+
+.collette-legacy-section h2 {
+    font-size: 2rem;
+    color: #1a2b3c;
+    margin-bottom: 20px;
+    font-family: 'Playfair Display', serif;
+}
+
+.collette-legacy-section p {
+    font-size: 1.1rem;
+    color: #555;
+    line-height: 1.7;
+    max-width: 800px;
+    margin: 0 auto 30px auto;
+}
+
+.collette-btn-link {
+    display: inline-block;
+    background-color: #005a8c;
+    color: #ffffff;
+    padding: 14px 32px;
+    border-radius: 30px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: background-color 0.2s ease;
+}
+
+.collette-btn-link:hover {
+    background-color: #00456b;
+}
+
+/* ==========================================
+   7. RESPONSIVE
    ========================================== */
 @media (max-width: 992px) {
     .style-hero h1 { font-size: 42px; }
@@ -261,20 +453,31 @@
 }
 
 @media (max-width: 768px) {
-    .style-hero { min-height: 400px; }
+    .style-hero { min-height: 400px; height: auto; }
     .style-hero h1 { font-size: 32px; }
     .style-hero .hero-tagline { font-size: 16px; }
     
     .quick-info-bar { position: static; }
-    .quick-info-grid { 
-        flex-direction: column; 
-        align-items: flex-start; 
-        gap: 15px; 
+    .quick-info-grid { flex-direction: column; align-items: flex-start; gap: 15px; }
+    .style-features h2, .style-moments h2, .style-cta h2 { font-size: 26px; }
+    .style-cta { padding: 50px 0; }
+    
+    .collette-value-row,
+    .collette-value-row.reverse {
+        flex-direction: column;
+        gap: 30px;
+        margin-bottom: 60px;
     }
     
-    .style-features h2,
-    .style-moments h2,
-    .style-cta h2 { font-size: 26px; }
+    .collette-value-row.bg-light {
+        padding: 20px;
+    }
+
+    .collette-value-image img {
+        height: 300px;
+    }
     
-    .style-cta { padding: 50px 0; }
+    .collette-value-row.bg-light .collette-value-image img {
+        min-height: 250px;
+    }
 }

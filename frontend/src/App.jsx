@@ -11,6 +11,8 @@ import TourList from './pages/TourList';
 import Deals from './pages/Deals';
 import TourDetail from './pages/TourDetail';
 import BookingPage from './pages/BookingPage';
+import PaymentQrPage from './pages/PaymentQrPage';
+
 
 // Pages (Travel Styles)
 import ClassicTours from './pages/travelStyle/ClassicTours';
@@ -73,6 +75,9 @@ export default function App() {
                     <Route path="/why-collette/our-values" element={<OurValues />} />
                     <Route path="/why-collette/sustainable-travel" element={<SustainableTravel />} />
                     <Route path="/why-collette/travel-company-history" element={<TravelCompanyHistory />} />
+
+                    <Route path="/booking/:id" element={<BookingPage />} />
+                    <Route path="/payment/:maDonHang" element={<PaymentQrPage />} />
                 </Route>
 
                 {/* ==========================================

@@ -11,6 +11,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Service
 public class KhuyenMaiImpl implements KhuyenMaiService {
     private final KhuyenMaiRepository khuyenMaiRepository;
@@ -50,5 +54,25 @@ public class KhuyenMaiImpl implements KhuyenMaiService {
         } catch (Exception e) {
             throw new RuntimeException("Không thể xóa khuyến mãi này vì đã có đơn hàng sử dụng. Vui lòng chuyển trạng thái sang TẠM NGƯNG.");
         }
+    }
+
+    @Override
+    public List<KhuyenMaiDTO> getActiveDeals() {
+        return khuyenMaiRepository.findByTrangThaiTrueAndNgayKetThucAfter(LocalDateTime.now())
+                .stream()
+                .map(this::mapToDTO)
+                .collect(Collectors.toList());
+    }
+    private KhuyenMaiDTO mapToDTO(KhuyenMai km) {
+        return new KhuyenMaiDTO(
+                km.getMaKhuyenMai(),
+                km.getTenChuongTrinh(),
+                km.getMoTa(),
+                km.getLoaiGiamGia(),
+                km.getGiaTriGiam(),
+                km.getGiamToiDa(),
+                km.getNgayBatDau(),
+                km.getNgayKetThuc()
+        );
     }
 }

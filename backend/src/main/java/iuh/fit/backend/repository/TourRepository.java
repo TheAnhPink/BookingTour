@@ -16,13 +16,13 @@ import java.util.Optional;
 
 public interface TourRepository extends JpaRepository<Tour, Long> {
 
-    // SỬA LỖI: Gộp value và countQuery vào chung trong @Query(...)
     @Query(value = "SELECT DISTINCT t FROM Tour t " +
             "LEFT JOIN FETCH t.loaiTour lt " +
             "LEFT JOIN t.lichKhoiHanhs l " +
             "WHERE t.trangThai = 'HOAT_DONG' " +
             "AND (:tenTim IS NULL OR (LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :tenTim, '%')) OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :tenTim, '%')))) " +
             "AND (:maLoaiTim IS NULL OR t.loaiTour.maLoaiTour = :maLoaiTim) " +
+            "AND (:phongCach IS NULL OR t.phongCach = :phongCach) " +
             "AND (:giaMin IS NULL OR t.giaNguoiLon >= :giaMin) " +
             "AND (:giaMax IS NULL OR t.giaNguoiLon <= :giaMax) " +
             "AND (:ngayKH IS NULL OR CAST(l.ngayKhoiHanh AS date) >= :ngayKH) " +
@@ -34,12 +34,14 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
                     "WHERE t.trangThai = 'HOAT_DONG' " +
                     "AND (:tenTim IS NULL OR (LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :tenTim, '%')) OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :tenTim, '%')))) " +
                     "AND (:maLoaiTim IS NULL OR t.loaiTour.maLoaiTour = :maLoaiTim) " +
+                    "AND (:phongCach IS NULL OR t.phongCach = :phongCach) " +
                     "AND (:giaMin IS NULL OR t.giaNguoiLon >= :giaMin) " +
                     "AND (:giaMax IS NULL OR t.giaNguoiLon <= :giaMax) " +
                     "AND (:ngayKH IS NULL OR CAST(l.ngayKhoiHanh AS date) >= :ngayKH) " +
                     "AND (:ngayKT IS NULL OR CAST(l.ngayKhoiHanh AS date) <= :ngayKT)")
     Page<Tour> getTours(@Param("tenTim") String tenTim,
                         @Param("maLoaiTim") Long maLoaiTim,
+                        @Param("phongCach") String phongCach,
                         @Param("giaMin") BigDecimal giaMin,
                         @Param("giaMax") BigDecimal giaMax,
                         @Param("ngayKH") LocalDate ngayKH,

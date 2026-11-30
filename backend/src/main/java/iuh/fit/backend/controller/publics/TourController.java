@@ -24,8 +24,11 @@ public class TourController {
     @GetMapping
     public ResponseEntity<Page<TourDTO>> getAndFindTour(
             @RequestParam(value = "tenTim", required = false) String tenTim,
-            // ko truyền value thì Spring tự lấy maLoaiTim ở sau đưa vào value
             @RequestParam(required = false) Long maLoaiTim,
+
+            // THÊM DÒNG NÀY ĐỂ NHẬN PHONG CÁCH TỪ URL
+            @RequestParam(required = false) String phongCach,
+
             @RequestParam(required = false) BigDecimal giaMin,
             @RequestParam(required = false) BigDecimal giaMax,
 
@@ -39,8 +42,9 @@ public class TourController {
 
             @RequestParam(defaultValue = "0") int trang,
             @RequestParam(defaultValue = "10") int size
-            ){
-        Page<TourDTO> dsTour= tourService.getTours(tenTim,maLoaiTim,giaMin,giaMax,ngayKH,ngayKT,trang,size);
+    ){
+        // Truyền phongCach xuống Service
+        Page<TourDTO> dsTour= tourService.getTours(tenTim, maLoaiTim, phongCach, giaMin, giaMax, ngayKH, ngayKT, trang, size);
         return ResponseEntity.ok(dsTour);
     }
 
@@ -50,7 +54,6 @@ public class TourController {
             ChiTietTourDTO dto= tourService.getChiTietTour(maTour);
             return ResponseEntity.ok(dto);
         } catch (RuntimeException e) {
-            // có bắt lỗi trong service nên đây tạo try catch để hiển thị
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }
     }

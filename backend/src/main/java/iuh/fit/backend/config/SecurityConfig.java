@@ -85,6 +85,11 @@ public class SecurityConfig {
                         // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        //thanh toan ko can dang nhap
+                        .requestMatchers(
+                                "/api/public/thanh-toan/**",
+                                "/api/public/dat-tour/**",
+                                "/api/webhook/thanh-toan/**").permitAll()
 
                         // Admin
                         .requestMatchers("/api/admin/**").hasRole("QUAN_TRI_VIEN")
