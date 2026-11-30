@@ -67,7 +67,7 @@ export default function TourDetail() {
         </div>
     );
 
-    // ===== CHUẨN BỊ DỮ LIỆU =====
+    // Chuẩn bị dữ liệu hiển thị
     const dsLich = tour.lichKhoiHanhs || [];
     const maxGroupSize = dsLich.length > 0 ? Math.max(...dsLich.map(l => l.soChoToiDa)) : 'Đang cập nhật';
     const khachSanDauTien = dsLich.length > 0 ? dsLich[0].tenKhachSan : null;

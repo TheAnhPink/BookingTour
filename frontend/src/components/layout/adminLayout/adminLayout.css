@@ -1,6 +1,4 @@
-/* ==========================================
-   BIẾN & RESET CƠ BẢN
-   ========================================== */
+/* BIẾN & RESET CƠ BẢN */
 :root {
     --admin-sidebar-bg: #1e293b; /* Xanh đen */
     --admin-sidebar-hover: #334155;
@@ -21,9 +19,7 @@
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-/* ==========================================
-   1. SIDEBAR
-   ========================================== */
+/* 1. SIDEBAR */
 .admin-sidebar {
     width: var(--sidebar-width);
     background-color: var(--admin-sidebar-bg);
@@ -69,6 +65,7 @@
 .nav-item {
     display: flex;
     align-items: center;
+    gap: 10px;
     padding: 12px 20px;
     color: #94a3b8;
     text-decoration: none;
@@ -118,9 +115,7 @@
     display: none;
 }
 
-/* ==========================================
-   2. MAIN CONTENT & TOPBAR
-   ========================================== */
+/* 2. MAIN CONTENT & TOPBAR */
 .admin-main {
     flex: 1;
     display: flex;
@@ -211,9 +206,7 @@
     background: #fca5a5;
 }
 
-/* ==========================================
-   3. NỘI DUNG TRANG (PAGES)
-   ========================================== */
+/* 3. NỘI DUNG TRANG (PAGES) */
 .admin-content {
     flex: 1;
     padding: 30px;

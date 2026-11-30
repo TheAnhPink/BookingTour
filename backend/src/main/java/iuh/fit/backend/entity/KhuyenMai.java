@@ -40,12 +40,10 @@ public class KhuyenMai {
     private BigDecimal giamToiDa;
 
     @NotNull(message = "Ngày bắt đầu không được để trống")
-    @FutureOrPresent(message = "Ngày bắt đầu không được ở quá khứ")
     @Column(name = "ngayBatDau", nullable = false)
     private LocalDateTime ngayBatDau;
 
     @NotNull(message = "Ngày kết thúc không được để trống")
-    @Future(message = "Ngày kết thúc phải ở tương lai")
     @Column(name = "ngayKetThuc", nullable = false)
     private LocalDateTime ngayKetThuc;
 

@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { MapPin, Building2, X } from 'lucide-react';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import './tourManage.css';
 import {
     parseApiError,
@@ -87,6 +89,7 @@ export default function TourManage() {
     const [generalError, setGeneralError] = useState('');
     const [modalSuccess, setModalSuccess] = useState('');
     const [pageNotice, setPageNotice] = useState(null);
+    const [deletingTour, setDeletingTour] = useState(null);
 
     const openCreateModal = () => {
         setEditingId(null);
@@ -179,14 +182,20 @@ export default function TourManage() {
         }
     };
 
-    const handleDeleteTour = async (tour) => {
-        if (!window.confirm(`Bạn có chắc muốn xóa tour "${tour.tenTour}"?`)) return;
+    const handleDeleteTour = (tour) => {
+        setDeletingTour(tour);
+    };
+
+    const confirmDeleteTour = async () => {
+        if (!deletingTour) return;
         try {
-            await deleteTourMutation.mutateAsync(tour.maTour);
-            setPageNotice({ type: 'success', text: `Đã xóa tour #${tour.maTour}.` });
+            await deleteTourMutation.mutateAsync(deletingTour.maTour);
+            setPageNotice({ type: 'success', text: `Đã xóa tour #${deletingTour.maTour}.` });
+            setDeletingTour(null);
         } catch (err) {
             const parsed = parseApiError(err, 'Không thể xóa tour này.');
             setPageNotice({ type: 'error', text: parsed.message });
+            setDeletingTour(null);
         }
     };
 
@@ -299,7 +308,9 @@ export default function TourManage() {
                                         </td>
                                         <td className="tm-col-name">
                                             <div className="tm-tour-name">{t.tenTour}</div>
-                                            <div className="tm-tour-dest">📍 {t.diemDen}</div>
+                                            <div className="tm-tour-dest" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                <MapPin size={13} /> {t.diemDen}
+                                            </div>
                                         </td>
                                         <td className="tm-col-nowrap">{t.tenLoaiTour}</td>
                                         <td className="tm-col-nowrap">{t.thoiLuong}</td>
@@ -395,7 +406,9 @@ export default function TourManage() {
                             <h3 style={{ margin: 0 }}>
                                 {editingId ? `Quản lý Tour #${editingId}` : 'Thêm Tour mới'}
                             </h3>
-                            <button type="button" onClick={() => setModalOpen(false)}>✕</button>
+                            <button type="button" className="om-close-btn" onClick={() => setModalOpen(false)} aria-label="Đóng">
+                                <X size={16} />
+                            </button>
                         </div>
 
                         {/* Thanh chuyển 3 Tab */}
@@ -604,11 +617,23 @@ export default function TourManage() {
                     </div>
                 </div>
             )}
+
+            <ConfirmModal
+                open={Boolean(deletingTour)}
+                variant="danger"
+                title="Xác nhận xóa tour"
+                message="Bạn có chắc chắn muốn xóa tour này cùng toàn bộ lịch trình và lịch khởi hành liên quan?"
+                detail={deletingTour ? `#${deletingTour.maTour} — ${deletingTour.tenTour}` : ''}
+                confirmText="Xác nhận xóa"
+                loading={deleteTourMutation.isPending}
+                onConfirm={confirmDeleteTour}
+                onCancel={() => setDeletingTour(null)}
+            />
         </div>
     );
 }
 
-// ===== TAB 2: LỊCH TRÌNH (TanStack Query) =====
+// Tab lịch trình tour
 function TourItineraryTab({ maTour }) {
     const { data: list = [], isLoading } = useAdminLichTrinhs(maTour);
     const saveMutation = useSaveLichTrinh(maTour);
@@ -618,6 +643,7 @@ function TourItineraryTab({ maTour }) {
     const [form, setForm] = useState({ ngayThu: 1, tieuDe: '', noiDung: '' });
     const [errors, setErrors] = useState({});
     const [generalErr, setGeneralErr] = useState('');
+    const [deletingItem, setDeletingItem] = useState(null);
 
     const resetForm = (nextDay = list.length + 1) => {
         setEditingId(null);
@@ -648,13 +674,15 @@ function TourItineraryTab({ maTour }) {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Xóa ngày lịch trình này?')) return;
+    const confirmDelete = async () => {
+        if (!deletingItem) return;
         try {
-            await deleteMutation.mutateAsync(id);
-            if (editingId === id) resetForm();
+            await deleteMutation.mutateAsync(deletingItem.maLichTrinh);
+            if (editingId === deletingItem.maLichTrinh) resetForm();
+            setDeletingItem(null);
         } catch (err) {
             setGeneralErr(parseApiError(err, 'Không thể xóa lịch trình.').message);
+            setDeletingItem(null);
         }
     };
 
@@ -731,7 +759,7 @@ function TourItineraryTab({ maTour }) {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => handleDelete(lt.maLichTrinh)}
+                                    onClick={() => setDeletingItem(lt)}
                                     disabled={deleteMutation.isPending}
                                     style={{ color: 'red' }}
                                 >
@@ -745,11 +773,23 @@ function TourItineraryTab({ maTour }) {
                     </div>
                 ))
             )}
+
+            <ConfirmModal
+                open={Boolean(deletingItem)}
+                variant="danger"
+                title="Xác nhận xóa lịch trình"
+                message="Bạn có chắc chắn muốn xóa ngày lịch trình này?"
+                detail={deletingItem ? `Ngày ${deletingItem.ngayThu}: ${deletingItem.tieuDe}` : ''}
+                confirmText="Xác nhận xóa"
+                loading={deleteMutation.isPending}
+                onConfirm={confirmDelete}
+                onCancel={() => setDeletingItem(null)}
+            />
         </div>
     );
 }
 
-// ===== TAB 3: LỊCH KHỞI HÀNH & KHÁCH SẠN (TanStack Query) =====
+// Tab lịch khởi hành và khách sạn
 function TourDepartureTab({ maTour }) {
     const { data: list = [], isLoading } = useAdminLichKhoiHanhs(maTour);
     const { data: khachSans = [] } = useAdminKhachSans();
@@ -767,6 +807,7 @@ function TourDepartureTab({ maTour }) {
     });
     const [errors, setErrors] = useState({});
     const [generalErr, setGeneralErr] = useState('');
+    const [deletingItem, setDeletingItem] = useState(null);
 
     const selectedKsId = form.maKhachSan || (khachSans[0]?.maKhachSan ?? '');
 
@@ -811,13 +852,15 @@ function TourDepartureTab({ maTour }) {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Xóa lịch khởi hành này?')) return;
+    const confirmDelete = async () => {
+        if (!deletingItem) return;
         try {
-            await deleteMutation.mutateAsync(id);
-            if (editingId === id) resetForm();
+            await deleteMutation.mutateAsync(deletingItem.maLichKhoiHanh);
+            if (editingId === deletingItem.maLichKhoiHanh) resetForm();
+            setDeletingItem(null);
         } catch (err) {
             setGeneralErr(parseApiError(err, 'Không thể xóa lịch khởi hành.').message);
+            setDeletingItem(null);
         }
     };
 
@@ -939,8 +982,9 @@ function TourDepartureTab({ maTour }) {
                                 {new Date(l.ngayKhoiHanh).toLocaleString('vi-VN')} →{' '}
                                 {new Date(l.ngayKetThuc).toLocaleString('vi-VN')}
                             </strong>
-                            <div style={{ fontSize: 13, color: '#475569', marginTop: 3 }}>
-                                🏨 {l.tenKhachSan} ({l.hangSaoKhachSan}★) · Chỗ: {l.soChoConLai}/{l.soChoToiDa} ·{' '}
+                            <div style={{ fontSize: 13, color: '#475569', marginTop: 3, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                <Building2 size={13} />
+                                <span>{l.tenKhachSan} ({l.hangSaoKhachSan} sao) · Chỗ: {l.soChoConLai}/{l.soChoToiDa} ·</span>
                                 <strong>{l.tenTrangThai || l.trangThai}</strong>
                             </div>
                         </div>
@@ -965,7 +1009,7 @@ function TourDepartureTab({ maTour }) {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => handleDelete(l.maLichKhoiHanh)}
+                                onClick={() => setDeletingItem(l)}
                                 disabled={deleteMutation.isPending}
                                 style={{ color: 'red' }}
                             >
@@ -975,6 +1019,22 @@ function TourDepartureTab({ maTour }) {
                     </div>
                 ))
             )}
+
+            <ConfirmModal
+                open={Boolean(deletingItem)}
+                variant="danger"
+                title="Xác nhận xóa lịch khởi hành"
+                message="Bạn có chắc chắn muốn xóa lịch khởi hành này?"
+                detail={
+                    deletingItem
+                        ? `${new Date(deletingItem.ngayKhoiHanh).toLocaleString('vi-VN')} → ${new Date(deletingItem.ngayKetThuc).toLocaleString('vi-VN')}`
+                        : ''
+                }
+                confirmText="Xác nhận xóa"
+                loading={deleteMutation.isPending}
+                onConfirm={confirmDelete}
+                onCancel={() => setDeletingItem(null)}
+            />
         </div>
     );
 }

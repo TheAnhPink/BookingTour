@@ -34,6 +34,8 @@ import TravelCompanyHistory from './pages/whyCollette/TravelCompanyHistory';
 import AdminDashboard from './pages/admin/Dashboard';
 import AdminTourManage from './pages/admin/TourManage';
 import AdminOrderManage from './pages/admin/OrderManage';
+import AdminPromotionManage from './pages/admin/PromotionManage';
+import AdminUserManage from './pages/admin/UserManage';
 
 function PublicLayout() {
     return (
@@ -95,6 +97,8 @@ export default function App() {
                         <Route index element={<AdminDashboard />} />
                         <Route path="tours" element={<AdminTourManage />} />
                         <Route path="orders" element={<AdminOrderManage />} />
+                        <Route path="promotions" element={<AdminPromotionManage />} />
+                        <Route path="users" element={<AdminUserManage />} />
                     </Route>
                 </Routes>
             </BrowserRouter>

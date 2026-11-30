@@ -11,7 +11,7 @@ export default function ReviewsSection() {
         return null;
     }
 
-    // Hàm tạo số sao (★) dựa trên số điểm
+    // Tạo chuỗi sao đánh giá theo số điểm
     const renderStars = (soSao) => {
         const fullStars = '★'.repeat(soSao);
         const emptyStars = '☆'.repeat(5 - soSao);

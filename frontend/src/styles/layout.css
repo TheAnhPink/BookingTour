@@ -1,6 +1,4 @@
-/* ==========================================
-   1. HEADER & NAVIGATION
-   ========================================== */
+/* 1. HEADER & NAVIGATION */
 
 .header {
     position: sticky;
@@ -158,9 +156,7 @@
     border-color: #94a3b8;
 }
 
-/* ==========================================
-   1B. MODAL ĐĂNG NHẬP / ĐĂNG KÝ
-   ========================================== */
+/* 1B. MODAL ĐĂNG NHẬP / ĐĂNG KÝ */
 .auth-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -371,9 +367,7 @@
     background-color: #0c3c54;
 }
 
-/* ==========================================
-   2. MEGA MENU (DROPDOWN)
-   ========================================== */
+/* 2. MEGA MENU (DROPDOWN) */
 
 .nav-dropdown {
     position: relative;
@@ -661,9 +655,7 @@
     text-decoration: underline;
 }
 
-/* ==========================================
-   3. FOOTER
-   ========================================== */
+/* 3. FOOTER */
 .footer {
     background: #1a2b3c;
     color: #a8b8c8;
@@ -720,9 +712,7 @@
     opacity: 0.6;
 }
 
-/* ==========================================
-   4. RESPONSIVE
-   ========================================== */
+/* 4. RESPONSIVE */
 @media (max-width: 900px) {
     .nav {
         display: none;

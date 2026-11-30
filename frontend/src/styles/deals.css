@@ -1,4 +1,4 @@
-/* ========== HERO ========== */
+/* HERO */
 .deals-hero {
     background: linear-gradient(135deg, #005a8c 0%, #003d5c 100%);
     color: #fff;
@@ -19,7 +19,7 @@
     opacity: 0.9;
 }
 
-/* ========== SECTION HEADERS ========== */
+/* SECTION HEADERS */
 .section {
     padding: 70px 0;
 }
@@ -47,7 +47,7 @@
     margin-right: auto;
 }
 
-/* ========== REGION GRID ========== */
+/* REGION GRID */
 .region-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -86,7 +86,7 @@
     color: #888;
 }
 
-/* ========== DEALS GRID & CARD ========== */
+/* DEALS GRID & CARD */
 .deals-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -203,7 +203,7 @@
     background: #00456b;
 }
 
-/* ========== PEACE OF MIND ========== */
+/* PEACE OF MIND */
 .peace-of-mind {
     background: #f8f9fa;
 }
@@ -237,7 +237,7 @@
     line-height: 1.6;
 }
 
-/* ========== MORE WAYS TO SAVE ========== */
+/* MORE WAYS TO SAVE */
 .more-ways {
     background: #005a8c;
     color: #fff;
@@ -276,7 +276,7 @@
     background: #f0f0f0;
 }
 
-/* ========== RESPONSIVE ========== */
+/* RESPONSIVE */
 @media (max-width: 768px) {
     .deals-hero h1 { font-size: 30px; }
     .more-ways-inner { flex-direction: column; text-align: center; }

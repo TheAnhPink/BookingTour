@@ -1,6 +1,4 @@
-/* ==========================================
-   1. HERO SECTION (Sửa lỗi tràn lớp đen)
-   ========================================== */
+/* 1. HERO SECTION (Sửa lỗi tràn lớp đen) */
 .style-hero {
     position: relative;
     height: 500px; /* Ép chiều cao cố định */
@@ -47,9 +45,7 @@
     font-weight: 400;
 }
 
-/* ==========================================
-   2. QUICK INFO BAR
-   ========================================== */
+/* 2. QUICK INFO BAR */
 .quick-info-bar {
     background: #fff;
     border-bottom: 1px solid #eee;
@@ -88,9 +84,7 @@
     color: #1a2b3c;
 }
 
-/* ==========================================
-   3. FEATURES SECTION
-   ========================================== */
+/* 3. FEATURES SECTION */
 .style-features {
     background: #f8f9fa;
     padding: 70px 0;
@@ -144,9 +138,7 @@
     line-height: 1.6;
 }
 
-/* ==========================================
-   4. MOMENTS SECTION
-   ========================================== */
+/* 4. MOMENTS SECTION */
 .style-moments {
     background: #fff;
     padding: 70px 0;
@@ -225,9 +217,7 @@
     line-height: 1.6;
 }
 
-/* ==========================================
-   5. CTA SECTION
-   ========================================== */
+/* 5. CTA SECTION */
 .style-cta {
     background: #005a8c;
     color: #fff;
@@ -264,9 +254,7 @@
     box-shadow: 0 5px 15px rgba(0,0,0,0.2);
 }
 
-/* ==========================================
-   6. COLLETTE OUR VALUES LAYOUT
-   ========================================== */
+/* 6. COLLETTE OUR VALUES LAYOUT */
 .collette-page-wrapper {
     background-color: #ffffff;
     width: 100%;
@@ -444,9 +432,7 @@
     background-color: #00456b;
 }
 
-/* ==========================================
-   7. RESPONSIVE
-   ========================================== */
+/* 7. RESPONSIVE */
 @media (max-width: 992px) {
     .style-hero h1 { font-size: 42px; }
     .quick-info-grid { gap: 20px; }
@@ -481,9 +467,7 @@
         min-height: 250px;
     }
 }
-/* ==========================================
-   CLASSIC TOURS PAGE (COLLETTE INSPIRED - VI)
-   ========================================== */
+/* CLASSIC TOURS PAGE (COLLETTE INSPIRED - VI) */
 .classic-style-page {
     background-color: #ffffff;
     color: #102C40;

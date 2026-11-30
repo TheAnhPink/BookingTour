@@ -1,4 +1,4 @@
-/* ========== BOOKING PAGE LAYOUT ========== */
+/* BOOKING PAGE LAYOUT */
 .booking-page {
     background-color: #f4f6f9;
     padding: 40px 0 64px;
@@ -32,7 +32,7 @@
     top: 96px;
 }
 
-/* ========== LOADING / ERROR STATE ========== */
+/* LOADING / ERROR STATE */
 .booking-state {
     max-width: 640px;
     margin: 80px auto;
@@ -55,7 +55,7 @@
     margin-bottom: 16px;
 }
 
-/* ========== HEADER ========== */
+/* HEADER */
 .booking-header {
     margin-bottom: 28px;
 }
@@ -101,7 +101,7 @@
     margin: 0;
 }
 
-/* ========== STEP NAVIGATION TABS ========== */
+/* STEP NAVIGATION TABS */
 .booking-steps-nav {
     display: flex;
     border-bottom: 2px solid #e5e9f0;
@@ -164,7 +164,7 @@
     color: #14804a;
 }
 
-/* ========== STEP CONTENT & FORMS ========== */
+/* STEP CONTENT & FORMS */
 .step-section h2 {
     font-size: 22px;
     color: #0a192f;
@@ -239,7 +239,7 @@
     margin-top: 6px;
 }
 
-/* ========== CUSTOM OPTIONS (STEP 2 & 3) ========== */
+/* CUSTOM OPTIONS (STEP 2 & 3) */
 .custom-option {
     display: flex;
     align-items: flex-start;
@@ -281,7 +281,7 @@
     line-height: 1.45;
 }
 
-/* ========== PASSENGER CARDS (STEP 4) ========== */
+/* PASSENGER CARDS (STEP 4) */
 .passenger-list {
     margin-top: 24px;
     padding-top: 20px;
@@ -325,7 +325,7 @@
     color: #005a8c;
 }
 
-/* ========== SUMMARY REVIEW (STEP 5) ========== */
+/* SUMMARY REVIEW (STEP 5) */
 .summary-review {
     background: #f8fafc;
     border: 1px solid #e5e9f0;
@@ -363,7 +363,7 @@
     font-size: 20px;
 }
 
-/* ========== ACTION BUTTONS ========== */
+/* ACTION BUTTONS */
 .step-actions {
     display: flex;
     justify-content: flex-end;
@@ -422,7 +422,7 @@
     background-color: #0e5c35;
 }
 
-/* ========== SIDEBAR SUMMARY CARD ========== */
+/* SIDEBAR SUMMARY CARD */
 .summary-card {
     background: #ffffff;
     border-radius: 12px;
@@ -502,7 +502,7 @@
     font-weight: 700;
 }
 
-/* ========== RESPONSIVE ========== */
+/* RESPONSIVE */
 @media (max-width: 960px) {
     .booking-layout {
         flex-direction: column;

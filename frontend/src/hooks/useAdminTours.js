@@ -30,7 +30,7 @@ export function parseApiError(err, fallback = 'Có lỗi xảy ra, vui lòng th�
     return { fieldErrors: {}, message };
 }
 
-// ===== TOUR =====
+// Quản lý tour
 export function useAdminTours(params) {
     return useQuery({
         queryKey: ['adminTours', params],
@@ -68,7 +68,7 @@ export function useDeleteAdminTour() {
     });
 }
 
-// ===== LỊCH TRÌNH =====
+// Quản lý lịch trình
 export function useAdminLichTrinhs(maTour) {
     return useQuery({
         queryKey: ['adminLichTrinhs', maTour],
@@ -100,7 +100,7 @@ export function useDeleteLichTrinh(maTour) {
     });
 }
 
-// ===== LỊCH KHỞI HÀNH & KHÁCH SẠN =====
+// Quản lý lịch khởi hành và khách sạn
 export function useAdminLichKhoiHanhs(maTour) {
     return useQuery({
         queryKey: ['adminLichKhoiHanhs', maTour],
@@ -140,7 +140,7 @@ export function useDeleteLichKhoiHanh(maTour) {
     });
 }
 
-// ===== UPLOAD ẢNH =====
+// Upload ảnh tour
 export function useUploadImage() {
     return useMutation({
         mutationFn: (file) => adminTourApi.uploadImage(file),

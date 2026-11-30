@@ -123,9 +123,7 @@ class BackendFullFeatureTests {
         return lichKhoiHanhRepository.save(lkh);
     }
 
-    // =========================================================
     // 1. HOME & PUBLIC APIS
-    // =========================================================
     @Test
     @Order(1)
     @DisplayName("1. Public Home APIs (banner, featured-tours, latest-reviews, active-deals)")
@@ -191,9 +189,7 @@ class BackendFullFeatureTests {
                 .andExpect(jsonPath("$", isA(List.class)));
     }
 
-    // =========================================================
     // 2. AUTH & @VALID & JWT
-    // =========================================================
     @Test
     @Order(3)
     @DisplayName("3. Auth: Đăng ký lỗi @Valid trả Map lỗi từng trường")
@@ -278,9 +274,7 @@ class BackendFullFeatureTests {
                 .andExpect(status().isOk());
     }
 
-    // =========================================================
     // 3. SECURITY & RBAC
-    // =========================================================
     @Test
     @Order(5)
     @DisplayName("5. Security: Phân quyền /api/admin/** (401 chưa login, 403 Khách, 200 Admin)")
@@ -303,9 +297,7 @@ class BackendFullFeatureTests {
                 .andExpect(jsonPath("$.content", isA(List.class)));
     }
 
-    // =========================================================
     // 4. GIỎ HÀNG (HttpSession)
-    // =========================================================
     @Test
     @Order(6)
     @DisplayName("6. Giỏ hàng Session: GET -> POST (@Valid & thành công) -> PUT -> DELETE")
@@ -347,9 +339,7 @@ class BackendFullFeatureTests {
                 .andExpect(jsonPath("$", hasSize(0)));
     }
 
-    // =========================================================
     // 5. ADMIN CRUD TOUR + LỊCH TRÌNH + LỊCH KHỞI HÀNH + UPLOAD ẢNH
-    // =========================================================
     @Test
     @Order(7)
     @DisplayName("7. Admin CRUD: Tour + Lịch trình + Lịch khởi hành + @Valid + Upload/Delete ảnh")
@@ -516,9 +506,7 @@ class BackendFullFeatureTests {
         Assertions.assertTrue(fileName.endsWith(".png"));
     }
 
-    // =========================================================
     // 6. ĐẶT TOUR & THANH TOÁN (VietQR & VNPay)
-    // =========================================================
     @Test
     @Order(8)
     @DisplayName("8. Đặt tour (JWT) & Thanh toán VietQR / VNPay & Giả lập thành công")
@@ -588,5 +576,320 @@ class BackendFullFeatureTests {
         mockMvc.perform(get("/api/public/thanh-toan/trang-thai/" + maDonHang))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai", is("DA_THANH_TOAN")));
+    }
+
+    // 9. Admin quản lý tài khoản
+    @Test
+    @Order(9)
+    @DisplayName("9. Admin quản lý tài khoản (Xem, Tìm, Thêm, Sửa, Khóa/Mở khóa, Xóa)")
+    void testAdminUserManagement() throws Exception {
+        String adminToken = createTestUserAndToken("admin_user_mgr@test.com", "0955555555", VaiTro.QUAN_TRI_VIEN);
+
+        // Xem danh sách tài khoản
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", isA(List.class)));
+
+        // Tìm kiếm > 100 ký tự bị chặn
+        String longKeyword = "a".repeat(101);
+        mockMvc.perform(get("/api/admin/users")
+                        .param("tuKhoa", longKeyword)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("100 ký tự")));
+
+        // Thêm tài khoản bị lỗi validate (chưa đủ 18 tuổi, thiếu trường)
+        String invalidUserJson = """
+                {
+                  "hoTen": "",
+                  "email": "sai-email",
+                  "matKhau": "123",
+                  "soDienThoai": "1234",
+                  "ngaySinh": "2018-01-01",
+                  "cccdHoChieu": "123",
+                  "vaiTro": "KHACH_HANG"
+                }
+                """;
+        mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidUserJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.hoTen", notNullValue()))
+                .andExpect(jsonPath("$.email", notNullValue()))
+                .andExpect(jsonPath("$.du18Tuoi", notNullValue()));
+
+        // Thêm tài khoản hợp lệ
+        String validUserJson = """
+                {
+                  "hoTen": "Tran Thi Quan Ly",
+                  "email": "new_user_admin@test.com",
+                  "matKhau": "MatKhau@123",
+                  "soDienThoai": "0966666677",
+                  "ngaySinh": "1995-05-20",
+                  "cccdHoChieu": "079095001122",
+                  "vaiTro": "KHACH_HANG"
+                }
+                """;
+        MvcResult createRes = mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validUserJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email", is("new_user_admin@test.com")))
+                .andExpect(jsonPath("$.trangThai", is(true)))
+                .andReturn();
+
+        Integer maUser = JsonPath.read(createRes.getResponse().getContentAsString(), "$.maNguoiDung");
+
+        // Tìm kiếm theo email
+        mockMvc.perform(get("/api/admin/users")
+                        .param("tuKhoa", "new_user_admin@test.com")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].maNguoiDung", is(maUser)));
+
+        // Cập nhật thông tin và đổi vai trò
+        String updateUserJson = """
+                {
+                  "hoTen": "Tran Thi Da Sua",
+                  "soDienThoai": "0966666688",
+                  "ngaySinh": "1995-05-20",
+                  "cccdHoChieu": "079095001122",
+                  "vaiTro": "QUAN_TRI_VIEN"
+                }
+                """;
+        mockMvc.perform(put("/api/admin/users/" + maUser)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateUserJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hoTen", is("Tran Thi Da Sua")))
+                .andExpect(jsonPath("$.vaiTro", is("QUAN_TRI_VIEN")));
+
+        // Khóa tài khoản
+        mockMvc.perform(put("/api/admin/users/" + maUser + "/trang-thai")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai", is(false)));
+
+        // Mở khóa tài khoản
+        mockMvc.perform(put("/api/admin/users/" + maUser + "/trang-thai")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai", is(true)));
+
+        // Xóa tài khoản chưa có đơn hàng
+        mockMvc.perform(delete("/api/admin/users/" + maUser)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    // 10. Admin quản lý đơn đặt tour
+    @Test
+    @Order(10)
+    @DisplayName("10. Admin quản lý đơn đặt tour (Xem, Chi tiết, Hủy hoàn chỗ, VietQR và Xác nhận hoàn tiền)")
+    void testAdminOrderManagement() throws Exception {
+        LichKhoiHanh lkh = createSampleTourAndSchedule();
+        int initialSeats = lkh.getSoChoConLai();
+        String adminToken = createTestUserAndToken("admin_order_mgr@test.com", "0977777777", VaiTro.QUAN_TRI_VIEN);
+        String customerToken = createTestUserAndToken("order_buyer@test.com", "0977777788", VaiTro.KHACH_HANG);
+
+        // Tạo đơn hàng mới qua API đặt tour
+        String bookingJson = String.format("""
+                {
+                  "maLichKH": %d,
+                  "danhSachHanhKhach": [
+                    {
+                      "hoTen": "Nguyen Van Hanh Khach",
+                      "loaiHanhKhach": "NGUOI_LON",
+                      "ngaySinh": "1993-04-10",
+                      "gioiTinh": "Nam",
+                      "cccdHoChieu": "079093001122"
+                    }
+                  ],
+                  "maKhuyenMai": null,
+                  "ghiChu": "Test order admin",
+                  "phuongThucThanhToan": "CHUYEN_KHOAN"
+                }
+                """, lkh.getMaLichKhoiHanh());
+
+        MvcResult bookRes = mockMvc.perform(post("/api/dat-tour")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bookingJson))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Integer maDonHang = JsonPath.read(bookRes.getResponse().getContentAsString(), "$.maDonHang");
+        LichKhoiHanh afterBook = lichKhoiHanhRepository.findById(lkh.getMaLichKhoiHanh()).orElseThrow();
+        Assertions.assertEquals(initialSeats - 1, afterBook.getSoChoConLai());
+
+        // Tìm kiếm đơn theo SĐT khách hàng
+        mockMvc.perform(get("/api/admin/don-hang")
+                        .param("tuKhoa", "0977777788")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].maDonHang", is(maDonHang)));
+
+        // Xem chi tiết đơn hàng
+        mockMvc.perform(get("/api/admin/don-hang/" + maDonHang)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maDonHang", is(maDonHang)))
+                .andExpect(jsonPath("$.coTheHuy", is(true)))
+                .andExpect(jsonPath("$.chiTietDonHangs[0].hanhKhachs[0].hoTen", is("Nguyen Van Hanh Khach")));
+
+        // Hủy miễn phí phạt nhưng thiếu thông tin ngân hàng -> trả về 400
+        String invalidCancelJson = """
+                {
+                  "lyDoHuy": "Sự cố thời tiết",
+                  "mienPhiPhat": true,
+                  "nganHangHoanTien": "",
+                  "tenChuTaiKhoan": "",
+                  "soTaiKhoanHoanTien": ""
+                }
+                """;
+        mockMvc.perform(put("/api/admin/don-hang/" + maDonHang + "/huy")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidCancelJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.nganHangHoanTien", notNullValue()))
+                .andExpect(jsonPath("$.tenChuTaiKhoan", notNullValue()))
+                .andExpect(jsonPath("$.soTaiKhoanHoanTien", notNullValue()));
+
+        // Hủy đơn hợp lệ (miễn phí phạt + đầy đủ ngân hàng) -> hoàn chỗ và tạo QR hoàn tiền
+        String validCancelJson = """
+                {
+                  "lyDoHuy": "Hủy do sự cố thời tiết từ phía công ty",
+                  "mienPhiPhat": true,
+                  "nganHangHoanTien": "VCB",
+                  "tenChuTaiKhoan": "NGUYEN VAN A",
+                  "soTaiKhoanHoanTien": "1029384756"
+                }
+                """;
+        mockMvc.perform(put("/api/admin/don-hang/" + maDonHang + "/huy")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCancelJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai", is("DA_HUY")))
+                .andExpect(jsonPath("$.tienPhatHuy", is(0)))
+                .andExpect(jsonPath("$.daHoanTien", is(false)))
+                .andExpect(jsonPath("$.canHoanTien", is(true)))
+                .andExpect(jsonPath("$.qrHoanTienUrl", containsString("img.vietqr.io")));
+
+        // Kiểm tra số chỗ đã được hoàn trả về lịch khởi hành
+        LichKhoiHanh afterCancel = lichKhoiHanhRepository.findById(lkh.getMaLichKhoiHanh()).orElseThrow();
+        Assertions.assertEquals(initialSeats, afterCancel.getSoChoConLai());
+
+        // Hủy lại đơn đã hủy -> trả về 400
+        mockMvc.perform(put("/api/admin/don-hang/" + maDonHang + "/huy")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validCancelJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("Không thể hủy")));
+
+        // Xác nhận đã hoàn tiền
+        mockMvc.perform(put("/api/admin/don-hang/" + maDonHang + "/hoan-tien")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.daHoanTien", is(true)))
+                .andExpect(jsonPath("$.canHoanTien", is(false)));
+    }
+
+    // 11. Admin quản lý khuyến mãi
+    @Test
+    @Order(11)
+    @DisplayName("11. Admin quản lý khuyến mãi (Xem, Thêm, Validate, Sửa, Bật/Tắt, Xóa)")
+    void testAdminPromotionManagement() throws Exception {
+        String adminToken = createTestUserAndToken("admin_promo_mgr@test.com", "0988888888", VaiTro.QUAN_TRI_VIEN);
+
+        // Thêm khuyến mãi lỗi validate (phần trăm > 100, ngày kết thúc trước ngày bắt đầu)
+        String invalidPromo = """
+                {
+                  "tenChuongTrinh": "KM",
+                  "loaiGiamGia": "PHAN_TRAM",
+                  "giaTriGiam": 150,
+                  "ngayBatDau": "2027-06-10T00:00:00",
+                  "ngayKetThuc": "2027-06-01T00:00:00",
+                  "soLuongToiDa": 0
+                }
+                """;
+        mockMvc.perform(post("/api/admin/khuyen-mai")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidPromo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.tenChuongTrinh", notNullValue()))
+                .andExpect(jsonPath("$.giaTriGiamHopLe", notNullValue()))
+                .andExpect(jsonPath("$.ngayKetThucHopLe", notNullValue()));
+
+        // Thêm khuyến mãi hợp lệ
+        String validPromo = """
+                {
+                  "tenChuongTrinh": "Uu dai he ruc ro 2027",
+                  "moTa": "Giam 15% cho tour mua he",
+                  "loaiGiamGia": "PHAN_TRAM",
+                  "giaTriGiam": 15,
+                  "giamToiDa": 1000000,
+                  "ngayBatDau": "2027-06-01T00:00:00",
+                  "ngayKetThuc": "2027-08-31T23:59:59",
+                  "soLuongToiDa": 50,
+                  "trangThai": true
+                }
+                """;
+        MvcResult createRes = mockMvc.perform(post("/api/admin/khuyen-mai")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPromo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.loaiGiamGia", is("PHAN_TRAM")))
+                .andExpect(jsonPath("$.trangThai", is(true)))
+                .andReturn();
+
+        Integer maKM = JsonPath.read(createRes.getResponse().getContentAsString(), "$.maKhuyenMai");
+
+        // Tìm kiếm theo từ khóa
+        mockMvc.perform(get("/api/admin/khuyen-mai")
+                        .param("tuKhoa", "Uu dai he ruc ro")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].maKhuyenMai", is(maKM)));
+
+        // Cập nhật khuyến mãi
+        String updatePromo = """
+                {
+                  "tenChuongTrinh": "Uu dai he cap nhat 2027",
+                  "moTa": "Giam 500k",
+                  "loaiGiamGia": "SO_TIEN_CO_DINH",
+                  "giaTriGiam": 500000,
+                  "ngayBatDau": "2027-06-01T00:00:00",
+                  "ngayKetThuc": "2027-09-30T23:59:59",
+                  "soLuongToiDa": 80,
+                  "trangThai": true
+                }
+                """;
+        mockMvc.perform(put("/api/admin/khuyen-mai/" + maKM)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatePromo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loaiGiamGia", is("SO_TIEN_CO_DINH")))
+                .andExpect(jsonPath("$.tenChuongTrinh", is("Uu dai he cap nhat 2027")));
+
+        // Tắt trạng thái
+        mockMvc.perform(put("/api/admin/khuyen-mai/" + maKM + "/trang-thai")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai", is(false)));
+
+        // Xóa khuyến mãi chưa dùng
+        mockMvc.perform(delete("/api/admin/khuyen-mai/" + maKM)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
     }
 }
