@@ -515,7 +515,7 @@ export default function Header() {
             </div>
           </div>
 
-          <a href="#" className="nav-link">Destinations</a>
+          <a href="#" className="nav-link">Insight</a>
 
           <div className="nav-dropdown">
             <a href="#" className="nav-link">Ways to Travel ▾</a>
