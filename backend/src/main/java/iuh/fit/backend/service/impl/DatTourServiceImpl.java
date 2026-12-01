@@ -123,7 +123,7 @@ public class DatTourServiceImpl implements DatTourService {
         donHang.setTrangThai(TrangThaiDonHang.CHO_XU_LY); // SỬA LỖI: Viết gọn Enum
         donHang.setGhiChu(request.getGhiChu());
         donHang.setNguoiDung(nguoiDung);
-        // donHang.setKhuyenMai(km); // Bỏ comment nếu Entity DonHang của bạn có thuộc tính này
+        donHang.setKhuyenMai(km);
         donHang = donHangRepository.save(donHang);
 
         // 7. Lưu Chi Tiết Đơn Hàng

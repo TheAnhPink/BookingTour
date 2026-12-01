@@ -6,8 +6,9 @@ export default function DealCard({ deal }) {
     if (deal.loaiGiamGia === 'PHAN_TRAM' || deal.loaiGiamGia === 'Phần trăm') {
       return `Giảm ${deal.giaTriGiam}%`;
     }
-    if (typeof deal.giaTriGiam === 'number') {
-      return `Giảm ${deal.giaTriGiam.toLocaleString('vi-VN')} đ`;
+    const amount = Number(deal.giaTriGiam);
+    if (!Number.isNaN(amount) && amount > 0) {
+      return `Giảm ${amount.toLocaleString('vi-VN')} đ`;
     }
     return 'Ưu đãi đặc biệt';
   };
@@ -18,7 +19,9 @@ export default function DealCard({ deal }) {
 
   const tourLink = deal.maTour
     ? `/tour/${deal.maTour}`
-    : `/find-your-tour?tenTim=${encodeURIComponent(deal.tenChuongTrinh || '')}`;
+    : `/find-your-tour?maKhuyenMai=${deal.maKhuyenMai}&tenKM=${encodeURIComponent(
+        deal.tenChuongTrinh || ''
+      )}`;
 
   return (
     <article className="dl-card">

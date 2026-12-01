@@ -2,20 +2,15 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { tourApi } from '../api/tour/tourApi';
 import { bookingApi } from '../api/booking/bookingApi';
+import { dealApi } from '../api/deals/dealApi';
+import { useAuth } from '../context/AuthContext';
 import '../styles/booking.css';
 
 const STEPS = [
-    { id: 1, label: 'Rooming & Travelers' },
-    { id: 2, label: 'Tour Customizations' },
-    { id: 3, label: 'Flights & Protection' },
-    { id: 4, label: 'Traveler Information' },
-    { id: 5, label: 'Summary & Payment' }
+    { id: 1, label: 'Số lượng khách & Phòng' },
+    { id: 2, label: 'Thông tin hành khách' },
+    { id: 3, label: 'Xác nhận & Thanh toán' }
 ];
-
-const EXTRA_FEES = {
-    protectionPlan: 299000,
-    flexibleAir: 500000
-};
 
 const PASSENGER_DEFAULTS = {
     NGUOI_LON: { label: 'Người lớn', birthDate: '1992-01-01' },
@@ -23,10 +18,26 @@ const PASSENGER_DEFAULTS = {
     EM_BE: { label: 'Em bé', birthDate: '2024-01-01' }
 };
 
+function normalizeDateInput(raw) {
+    if (!raw) return '';
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw).trim());
+    return match ? match[1] : '';
+}
+
+function splitFullName(hoTen = '') {
+    const parts = String(hoTen).trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return { lastName: '', firstName: '' };
+    if (parts.length === 1) return { lastName: parts[0], firstName: parts[0] };
+    return {
+        lastName: parts[0],
+        firstName: parts.slice(1).join(' ')
+    };
+}
+
 function createPassenger(type, index, overrides = {}) {
     const cfg = PASSENGER_DEFAULTS[type];
     return {
-        hoTen: overrides.hoTen ?? `${cfg.label} ${index}`,
+        hoTen: overrides.hoTen ?? '',
         loaiHanhKhach: type,
         ngaySinh: overrides.ngaySinh ?? cfg.birthDate,
         gioiTinh: overrides.gioiTinh ?? 'Nam',
@@ -40,49 +51,89 @@ function resizeByType(list, count, type, leadOverrides = null) {
         const existing = filtered[idx];
         if (idx === 0 && leadOverrides) {
             return {
-                hoTen: leadOverrides.hoTen || existing?.hoTen || `${PASSENGER_DEFAULTS[type].label} 1`,
+                hoTen: existing?.hoTen || leadOverrides.hoTen || '',
                 loaiHanhKhach: type,
-                ngaySinh: leadOverrides.ngaySinh || existing?.ngaySinh || PASSENGER_DEFAULTS[type].birthDate,
-                gioiTinh: leadOverrides.gioiTinh || existing?.gioiTinh || 'Nam',
-                cccdHoChieu: leadOverrides.cccdHoChieu ?? existing?.cccdHoChieu ?? ''
+                ngaySinh: existing?.ngaySinh || leadOverrides.ngaySinh || PASSENGER_DEFAULTS[type].birthDate,
+                gioiTinh: existing?.gioiTinh || leadOverrides.gioiTinh || 'Nam',
+                cccdHoChieu: existing?.cccdHoChieu || leadOverrides.cccdHoChieu || ''
             };
         }
         return existing || createPassenger(type, idx + 1);
     });
 }
 
+function formatPromoDiscountLabel(promo) {
+    const isPercent =
+        promo.loaiGiamGia === 'PHAN_TRAM' ||
+        String(promo.loaiGiamGia).toLowerCase().includes('phần trăm');
+    if (isPercent) {
+        const cap = promo.giamToiDa
+            ? `, tối đa ${Number(promo.giamToiDa).toLocaleString('vi-VN')} đ`
+            : '';
+        return `Giảm ${promo.giaTriGiam}%${cap}`;
+    }
+    return `Giảm ${Number(promo.giaTriGiam || 0).toLocaleString('vi-VN')} đ`;
+}
+
 export default function BookingPage() {
     const { id: maTour } = useParams();
     const [searchParams] = useSearchParams();
     const maLichKH = searchParams.get('maLichKH');
+    const initialPromoParam = searchParams.get('maKhuyenMai') || '';
     const navigate = useNavigate();
+    const { user } = useAuth();
 
     const [tour, setTour] = useState(null);
     const [lichKH, setLichKH] = useState(null);
+    const [activePromos, setActivePromos] = useState([]);
+    const [promoSearch, setPromoSearch] = useState('');
+    const [bookerIsFirst, setBookerIsFirst] = useState(true);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [formError, setFormError] = useState('');
     const [activeStep, setActiveStep] = useState(1);
 
-    const [bookingData, setBookingData] = useState({
-        rooms: 1,
-        roomType: 'DOUBLE_TWIN',
-        adults: 1,
-        children: 0,
-        babies: 0,
-        protectionPlan: false,
-        flexibleAir: false,
-        firstName: '',
-        lastName: '',
-        email: '',
-        phone: '',
-        paymentMethod: 'CHUYEN_KHOAN',
-        promoCode: ''
+    const [bookingData, setBookingData] = useState(() => {
+        const { lastName, firstName } = splitFullName(user?.hoTen || '');
+        return {
+            rooms: 1,
+            roomType: 'DOUBLE_TWIN',
+            adults: 1,
+            children: 0,
+            babies: 0,
+            firstName,
+            lastName,
+            email: user?.email || '',
+            phone: user?.soDienThoai || '',
+            paymentMethod: 'CHUYEN_KHOAN',
+            promoCode: initialPromoParam,
+            ghiChu: ''
+        };
     });
 
-    const [passengers, setPassengers] = useState(() => [createPassenger('NGUOI_LON', 1)]);
+    const [passengers, setPassengers] = useState(() => [
+        createPassenger('NGUOI_LON', 1, {
+            hoTen: user?.hoTen || '',
+            ngaySinh: normalizeDateInput(user?.ngaySinh) || PASSENGER_DEFAULTS.NGUOI_LON.birthDate,
+            cccdHoChieu: user?.cccdHoChieu || ''
+        })
+    ]);
 
+    // Tự động điền thông tin người đặt khi user đăng nhập sẵn
+    useEffect(() => {
+        if (!user) return;
+        const { lastName, firstName } = splitFullName(user.hoTen || '');
+        setBookingData(prev => ({
+            ...prev,
+            lastName: prev.lastName || lastName,
+            firstName: prev.firstName || firstName,
+            email: prev.email || user.email || '',
+            phone: prev.phone || user.soDienThoai || ''
+        }));
+    }, [user]);
+
+    // Tải chi tiết tour & lịch khởi hành
     useEffect(() => {
         if (!maLichKH) {
             setError('Không tìm thấy lịch khởi hành cho chuyến đi này.');
@@ -121,23 +172,81 @@ export default function BookingPage() {
         };
     }, [maTour, maLichKH]);
 
-    // Chỉ đổi kích thước mảng hành khách khi số lượng từng loại thay đổi
+    // Tải danh sách khuyến mãi đang hiệu lực để người dùng chọn hoặc tìm kiếm
     useEffect(() => {
+        let active = true;
+        dealApi
+            .getActiveDeals()
+            .then(res => {
+                if (!active) return;
+                const raw = Array.isArray(res?.data) ? res.data : [];
+                const nowMs = Date.now();
+                const valid = raw.filter(km => {
+                    if (km.ngayBatDau && nowMs < new Date(km.ngayBatDau).getTime()) return false;
+                    if (km.ngayKetThuc && nowMs > new Date(km.ngayKetThuc).getTime()) return false;
+                    return Number(km.giaTriGiam || 0) > 0;
+                });
+                setActivePromos(valid);
+            })
+            .catch(() => {
+                if (active) setActivePromos([]);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // Đồng bộ danh sách hành khách theo số lượng khách
+    useEffect(() => {
+        const contactName = `${bookingData.lastName.trim()} ${bookingData.firstName.trim()}`.trim();
+        const leadOverrides = bookerIsFirst
+            ? {
+                  hoTen: contactName,
+                  ngaySinh: normalizeDateInput(user?.ngaySinh) || PASSENGER_DEFAULTS.NGUOI_LON.birthDate,
+                  cccdHoChieu: user?.cccdHoChieu || ''
+              }
+            : null;
+
         setPassengers(prev => [
-            ...resizeByType(prev, bookingData.adults, 'NGUOI_LON'),
+            ...resizeByType(prev, bookingData.adults, 'NGUOI_LON', leadOverrides),
             ...resizeByType(prev, bookingData.children, 'TRE_EM'),
             ...resizeByType(prev, bookingData.babies, 'EM_BE')
         ]);
     }, [bookingData.adults, bookingData.children, bookingData.babies]);
 
-    // Đồng bộ tên người đặt chính vào hành khách #1 nếu đang dùng tên mặc định
+    // Khi bật "Người đặt là hành khách #1", đồng bộ tên người đặt vào hành khách #1
     useEffect(() => {
+        if (!bookerIsFirst) return;
         const fullName = `${bookingData.lastName.trim()} ${bookingData.firstName.trim()}`.trim();
         if (!fullName) return;
         setPassengers(prev =>
             prev.map((p, idx) => (idx === 0 ? { ...p, hoTen: fullName } : p))
         );
-    }, [bookingData.firstName, bookingData.lastName]);
+    }, [bookingData.firstName, bookingData.lastName, bookerIsFirst]);
+
+    const handleToggleBookerIsFirst = (checked) => {
+        setBookerIsFirst(checked);
+        const fullName = `${bookingData.lastName.trim()} ${bookingData.firstName.trim()}`.trim();
+        setPassengers(prev =>
+            prev.map((p, idx) => {
+                if (idx !== 0 || p.loaiHanhKhach !== 'NGUOI_LON') return p;
+                if (checked) {
+                    return {
+                        ...p,
+                        hoTen: fullName,
+                        ngaySinh: normalizeDateInput(user?.ngaySinh) || p.ngaySinh,
+                        cccdHoChieu: user?.cccdHoChieu || p.cccdHoChieu
+                    };
+                }
+                return {
+                    ...p,
+                    hoTen: '',
+                    cccdHoChieu: ''
+                };
+            })
+        );
+    };
 
     const maxSeats = lichKH?.soChoConLai ?? 0;
     const totalGuests = bookingData.adults + bookingData.children + bookingData.babies;
@@ -149,18 +258,49 @@ export default function BookingPage() {
         return { adult, child, baby };
     }, [tour]);
 
-    const totalAmount = useMemo(() => {
-        const tourCost =
+    const subtotalAmount = useMemo(() => {
+        return (
             bookingData.adults * prices.adult +
             bookingData.children * prices.child +
-            bookingData.babies * prices.baby;
+            bookingData.babies * prices.baby
+        );
+    }, [bookingData.adults, bookingData.children, bookingData.babies, prices]);
 
-        const addOnsCost =
-            (bookingData.protectionPlan ? EXTRA_FEES.protectionPlan : 0) +
-            (bookingData.flexibleAir ? EXTRA_FEES.flexibleAir : 0);
+    // Lọc danh sách khuyến mãi theo ô tìm kiếm (tìm theo mã ID hoặc tên chương trình)
+    const filteredPromos = useMemo(() => {
+        const q = promoSearch.trim().toLowerCase();
+        if (!q) return activePromos;
+        return activePromos.filter(km => {
+            const idStr = String(km.maKhuyenMai);
+            const nameStr = (km.tenChuongTrinh || '').toLowerCase();
+            return idStr === q || idStr.includes(q) || nameStr.includes(q);
+        });
+    }, [activePromos, promoSearch]);
 
-        return tourCost + addOnsCost;
-    }, [bookingData, prices]);
+    const selectedPromo = useMemo(() => {
+        const idNum = Number(String(bookingData.promoCode || '').trim());
+        if (!Number.isInteger(idNum) || idNum <= 0) return null;
+        return activePromos.find(km => Number(km.maKhuyenMai) === idNum) || null;
+    }, [activePromos, bookingData.promoCode]);
+
+    const discountAmount = useMemo(() => {
+        if (!selectedPromo || subtotalAmount <= 0) return 0;
+        const isPercent =
+            selectedPromo.loaiGiamGia === 'PHAN_TRAM' ||
+            String(selectedPromo.loaiGiamGia).toLowerCase().includes('phần trăm');
+        let discount = 0;
+        if (isPercent) {
+            discount = Math.round((subtotalAmount * Number(selectedPromo.giaTriGiam || 0)) / 100);
+            if (selectedPromo.giamToiDa && discount > Number(selectedPromo.giamToiDa)) {
+                discount = Number(selectedPromo.giamToiDa);
+            }
+        } else {
+            discount = Number(selectedPromo.giaTriGiam || 0);
+        }
+        return Math.min(discount, subtotalAmount);
+    }, [selectedPromo, subtotalAmount]);
+
+    const finalAmount = Math.max(0, subtotalAmount - discountAmount);
 
     const handleFieldChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -190,6 +330,18 @@ export default function BookingPage() {
         setBookingData(prev => ({ ...prev, [name]: value }));
     };
 
+    // Khi gõ tìm kiếm khuyến mãi, nếu khớp đúng 1 mã ID thì tự chọn luôn
+    const handlePromoSearchChange = (e) => {
+        const val = e.target.value;
+        setPromoSearch(val);
+        const trimmed = val.trim();
+        if (!trimmed) return;
+        const exactById = activePromos.find(km => String(km.maKhuyenMai) === trimmed);
+        if (exactById) {
+            setBookingData(prev => ({ ...prev, promoCode: String(exactById.maKhuyenMai) }));
+        }
+    };
+
     const handlePassengerChange = (index, field, value) => {
         setFormError('');
         setPassengers(prev =>
@@ -206,13 +358,13 @@ export default function BookingPage() {
 
         if (!bookingData.lastName.trim() || !bookingData.firstName.trim() || !bookingData.phone.trim()) {
             setFormError('Vui lòng nhập đầy đủ Họ, Tên và Số điện thoại của người đặt chính.');
-            setActiveStep(4);
+            setActiveStep(2);
             return false;
         }
 
         if (passengers.some(p => !p.hoTen.trim() || !p.ngaySinh)) {
             setFormError('Vui lòng kiểm tra Họ tên và Ngày sinh của tất cả hành khách.');
-            setActiveStep(4);
+            setActiveStep(2);
             return false;
         }
 
@@ -222,11 +374,18 @@ export default function BookingPage() {
     const handleSubmitBooking = async () => {
         if (!validateBooking() || submitting) return;
 
-        const numericPromo = Number(bookingData.promoCode.trim());
+        const numericPromo = Number(String(bookingData.promoCode || '').trim());
         const validMethods = ['CHUYEN_KHOAN', 'VNPAY', 'MOMO', 'ZALOPAY'];
         const apiPaymentMethod = validMethods.includes(bookingData.paymentMethod)
             ? bookingData.paymentMethod
             : 'CHUYEN_KHOAN';
+
+        const noteParts = [
+            `Phòng: ${bookingData.rooms} (${bookingData.roomType})`,
+            `SĐT: ${bookingData.phone.trim()}`,
+            bookingData.email.trim() ? `Email: ${bookingData.email.trim()}` : '',
+            bookingData.ghiChu.trim() ? `Ghi chú: ${bookingData.ghiChu.trim()}` : ''
+        ].filter(Boolean);
 
         const payload = {
             maLichKH: Number(maLichKH),
@@ -238,7 +397,7 @@ export default function BookingPage() {
                 cccdHoChieu: p.cccdHoChieu.trim() || (index === 0 ? 'Chưa cung cấp' : '')
             })),
             maKhuyenMai: Number.isInteger(numericPromo) && numericPromo > 0 ? numericPromo : null,
-            ghiChu: `Phòng: ${bookingData.rooms} (${bookingData.roomType}) | SĐT: ${bookingData.phone.trim()} | Email: ${bookingData.email.trim()}`,
+            ghiChu: noteParts.join(' | '),
             phuongThucThanhToan: apiPaymentMethod
         };
 
@@ -289,8 +448,8 @@ export default function BookingPage() {
                         <Link to={`/tour/${maTour}`} className="back-link">
                             ← Quay lại chi tiết tour
                         </Link>
-                        <span className="booking-eyebrow">ONLINE RESERVATION • WWWTRAVEL</span>
-                        <h1>Build Your Tour</h1>
+                        <span className="booking-eyebrow">ĐẶT TOUR TRỰC TUYẾN • WWWTRAVEL</span>
+                        <h1>Đặt Hành Trình Của Bạn</h1>
                         <p className="subtitle">
                             Khởi hành ngày <strong>{departureDateText}</strong> · Còn <strong>{maxSeats}</strong> chỗ trống
                         </p>
@@ -319,7 +478,7 @@ export default function BookingPage() {
                     <div className="booking-step-content">
                         {activeStep === 1 && (
                             <section className="step-section">
-                                <h2>1. Rooming & Travelers</h2>
+                                <h2>1. Số lượng khách & Phòng</h2>
                                 <p className="step-desc">
                                     Chọn số phòng, kiểu phòng và số lượng khách tham gia chuyến đi (tối đa {maxSeats} chỗ).
                                 </p>
@@ -348,9 +507,9 @@ export default function BookingPage() {
                                             value={bookingData.roomType}
                                             onChange={handleFieldChange}
                                         >
-                                            <option value="DOUBLE_TWIN">Twin / Double Room</option>
-                                            <option value="SINGLE">Single Room</option>
-                                            <option value="TRIPLE">Triple Room</option>
+                                            <option value="DOUBLE_TWIN">Phòng Đôi (Twin / Double)</option>
+                                            <option value="SINGLE">Phòng Đơn (Single)</option>
+                                            <option value="TRIPLE">Phòng Ba (Triple)</option>
                                         </select>
                                     </div>
                                 </div>
@@ -409,58 +568,14 @@ export default function BookingPage() {
 
                         {activeStep === 2 && (
                             <section className="step-section">
-                                <h2>2. Tour Customizations</h2>
-                                <p className="step-desc">
-                                    Hành trình đã được tối ưu sẵn theo lịch trình chuẩn. Bạn có thể chuyển sang bước tiếp theo để chọn chuyến bay, gói bảo vệ hoặc nhập thông tin khách.
-                                </p>
-                            </section>
-                        )}
-
-                        {activeStep === 3 && (
-                            <section className="step-section">
-                                <h2>3. Flights & Protection</h2>
-                                <p className="step-desc">
-                                    Bổ sung quyền lợi linh hoạt chuyến bay và gói bảo vệ kế hoạch du lịch.
-                                </p>
-
-                                <label className="custom-option">
-                                    <input
-                                        type="checkbox"
-                                        name="flexibleAir"
-                                        checked={bookingData.flexibleAir}
-                                        onChange={handleFieldChange}
-                                    />
-                                    <div>
-                                        <strong>Flexible Airfare (+{EXTRA_FEES.flexibleAir.toLocaleString('vi-VN')} đ)</strong>
-                                        <p>Hỗ trợ thay đổi lịch trình bay linh hoạt hơn theo gói đặt.</p>
-                                    </div>
-                                </label>
-
-                                <label className="custom-option">
-                                    <input
-                                        type="checkbox"
-                                        name="protectionPlan"
-                                        checked={bookingData.protectionPlan}
-                                        onChange={handleFieldChange}
-                                    />
-                                    <div>
-                                        <strong>Travel Protection Plan (+{EXTRA_FEES.protectionPlan.toLocaleString('vi-VN')} đ)</strong>
-                                        <p>Tăng quyền lợi bảo vệ trước các tình huống phát sinh trước khởi hành.</p>
-                                    </div>
-                                </label>
-                            </section>
-                        )}
-
-                        {activeStep === 4 && (
-                            <section className="step-section">
-                                <h2>4. Traveler Information</h2>
+                                <h2>2. Thông tin hành khách</h2>
                                 <p className="step-desc">
                                     Nhập thông tin liên hệ chính và chi tiết từng hành khách ({totalGuests} khách).
                                 </p>
 
                                 <div className="form-row">
                                     <div className="form-group">
-                                        <label htmlFor="lastName">Họ (Last Name) *</label>
+                                        <label htmlFor="lastName">Họ *</label>
                                         <input
                                             id="lastName"
                                             type="text"
@@ -471,7 +586,7 @@ export default function BookingPage() {
                                         />
                                     </div>
                                     <div className="form-group">
-                                        <label htmlFor="firstName">Tên (First Name) *</label>
+                                        <label htmlFor="firstName">Tên *</label>
                                         <input
                                             id="firstName"
                                             type="text"
@@ -508,6 +623,28 @@ export default function BookingPage() {
                                     </div>
                                 </div>
 
+                                {bookingData.adults > 0 && (
+                                    <label
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 8,
+                                            margin: '12px 0 6px',
+                                            fontSize: 14,
+                                            fontWeight: 600,
+                                            color: '#0f172a',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={bookerIsFirst}
+                                            onChange={(e) => handleToggleBookerIsFirst(e.target.checked)}
+                                        />
+                                        <span>Người đặt là hành khách #1 (bỏ chọn nếu bạn đặt hộ người khác)</span>
+                                    </label>
+                                )}
+
                                 <div className="passenger-list">
                                     <h3>Danh sách hành khách ({passengers.length})</h3>
                                     {passengers.map((passenger, idx) => (
@@ -524,6 +661,7 @@ export default function BookingPage() {
                                                     <label>Họ và tên *</label>
                                                     <input
                                                         type="text"
+                                                        placeholder="Nhập họ tên hành khách"
                                                         value={passenger.hoTen}
                                                         onChange={(e) => handlePassengerChange(idx, 'hoTen', e.target.value)}
                                                     />
@@ -547,6 +685,7 @@ export default function BookingPage() {
                                                     >
                                                         <option value="Nam">Nam</option>
                                                         <option value="Nữ">Nữ</option>
+                                                        <option value="Khác">Khác</option>
                                                     </select>
                                                 </div>
                                                 <div className="form-group">
@@ -565,11 +704,11 @@ export default function BookingPage() {
                             </section>
                         )}
 
-                        {activeStep === 5 && (
+                        {activeStep === 3 && (
                             <section className="step-section">
-                                <h2>5. Summary & Payment</h2>
+                                <h2>3. Xác nhận & Thanh toán</h2>
                                 <p className="step-desc">
-                                    Kiểm tra lại thông tin chuyến đi, mã ưu đãi và phương thức thanh toán trước khi đặt.
+                                    Kiểm tra lại thông tin chuyến đi, chọn mã khuyến mãi, thêm ghi chú và chọn phương thức thanh toán.
                                 </p>
 
                                 <div className="summary-review">
@@ -593,38 +732,105 @@ export default function BookingPage() {
                                             {contactFullName || 'Chưa nhập'} ({bookingData.phone || 'Chưa có SĐT'})
                                         </span>
                                     </div>
+                                    {discountAmount > 0 && (
+                                        <div className="review-row">
+                                            <span>Giảm giá khuyến mãi:</span>
+                                            <strong style={{ color: '#15803d' }}>
+                                                -{discountAmount.toLocaleString('vi-VN')} đ
+                                            </strong>
+                                        </div>
+                                    )}
                                     <div className="review-row total">
-                                        <span>Tổng dự kiến:</span>
-                                        <strong>{totalAmount.toLocaleString('vi-VN')} đ</strong>
+                                        <span>Tổng thanh toán dự kiến:</span>
+                                        <strong>{finalAmount.toLocaleString('vi-VN')} đ</strong>
                                     </div>
                                 </div>
 
+                                {/* Chọn hoặc tìm kiếm mã khuyến mãi */}
                                 <div className="form-row" style={{ marginTop: '18px' }}>
                                     <div className="form-group">
-                                        <label htmlFor="promoCode">Mã khuyến mãi (ID mã nếu có)</label>
+                                        <label htmlFor="promoSearch">Tìm mã khuyến mãi (theo mã số hoặc tên)</label>
                                         <input
-                                            id="promoCode"
+                                            id="promoSearch"
                                             type="text"
-                                            name="promoCode"
-                                            placeholder="Ví dụ: 1"
-                                            value={bookingData.promoCode}
-                                            onChange={handleFieldChange}
+                                            placeholder="Nhập mã (VD: 1) hoặc tên ưu đãi..."
+                                            value={promoSearch}
+                                            onChange={handlePromoSearchChange}
                                         />
                                     </div>
 
                                     <div className="form-group">
-                                        <label htmlFor="paymentMethod">Phương thức thanh toán</label>
+                                        <label htmlFor="promoCode">Chọn khuyến mãi áp dụng</label>
                                         <select
-                                            id="paymentMethod"
-                                            name="paymentMethod"
-                                            value={bookingData.paymentMethod}
+                                            id="promoCode"
+                                            name="promoCode"
+                                            value={bookingData.promoCode}
                                             onChange={handleFieldChange}
                                         >
-                                            <option value="CHUYEN_KHOAN">Chuyển khoản ngân hàng</option>
-                                            <option value="VNPAY">Thanh toán qua VNPAY</option>
-                                            <option value="MOMO">Ví điện tử MoMo</option>
+                                            <option value="">-- Không áp dụng khuyến mãi --</option>
+                                            {filteredPromos.map(km => (
+                                                <option key={km.maKhuyenMai} value={String(km.maKhuyenMai)}>
+                                                    #{km.maKhuyenMai} · {km.tenChuongTrinh} ({formatPromoDiscountLabel(km)})
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
+                                </div>
+
+                                {selectedPromo && (
+                                    <div
+                                        style={{
+                                            marginTop: 10,
+                                            padding: '10px 14px',
+                                            borderRadius: 8,
+                                            background: '#f0fdf4',
+                                            border: '1px solid #bbf7d0',
+                                            color: '#166534',
+                                            fontSize: 13.5,
+                                            fontWeight: 600
+                                        }}
+                                    >
+                                        Đang áp dụng: #{selectedPromo.maKhuyenMai} - {selectedPromo.tenChuongTrinh} (Giảm dự kiến{' '}
+                                        {discountAmount.toLocaleString('vi-VN')} đ)
+                                    </div>
+                                )}
+
+                                {/* Phương thức thanh toán */}
+                                <div className="form-group" style={{ marginTop: '16px' }}>
+                                    <label htmlFor="paymentMethod">Phương thức thanh toán</label>
+                                    <select
+                                        id="paymentMethod"
+                                        name="paymentMethod"
+                                        value={bookingData.paymentMethod}
+                                        onChange={handleFieldChange}
+                                    >
+                                        <option value="CHUYEN_KHOAN">Chuyển khoản ngân hàng (VietQR)</option>
+                                        <option value="VNPAY">Thanh toán qua VNPAY</option>
+                                        <option value="MOMO">Ví điện tử MoMo</option>
+                                    </select>
+                                </div>
+
+                                {/* Ghi chú đơn hàng */}
+                                <div className="form-group" style={{ marginTop: '16px' }}>
+                                    <label htmlFor="ghiChu">Ghi chú cho đơn hàng (không bắt buộc)</label>
+                                    <textarea
+                                        id="ghiChu"
+                                        name="ghiChu"
+                                        rows={3}
+                                        maxLength={350}
+                                        placeholder="Ví dụ: ăn chay, yêu cầu phòng gần nhau, đón tại sân bay, lưu ý sức khỏe..."
+                                        value={bookingData.ghiChu}
+                                        onChange={handleFieldChange}
+                                        style={{
+                                            width: '100%',
+                                            padding: '10px 12px',
+                                            borderRadius: 8,
+                                            border: '1px solid #cbd5e1',
+                                            fontSize: 14,
+                                            fontFamily: 'inherit',
+                                            resize: 'vertical'
+                                        }}
+                                    />
                                 </div>
                             </section>
                         )}
@@ -640,7 +846,7 @@ export default function BookingPage() {
                                 </button>
                             )}
 
-                            {activeStep < 5 ? (
+                            {activeStep < 3 ? (
                                 <button
                                     type="button"
                                     className="btn btn-primary"
@@ -669,7 +875,7 @@ export default function BookingPage() {
                             <span className="summary-badge">KHỞI HÀNH {departureDateText}</span>
                             <h3>{tour.tenTour}</h3>
                             <p className="summary-meta">
-                                {tour.diemDen} · ⏱ {tour.thoiLuong}
+                                {tour.diemDen} · {tour.thoiLuong}
                             </p>
 
                             <hr />
@@ -694,17 +900,10 @@ export default function BookingPage() {
                                     </div>
                                 )}
 
-                                {bookingData.flexibleAir && (
-                                    <div className="price-row">
-                                        <span>Flexible Airfare</span>
-                                        <span>{EXTRA_FEES.flexibleAir.toLocaleString('vi-VN')} đ</span>
-                                    </div>
-                                )}
-
-                                {bookingData.protectionPlan && (
-                                    <div className="price-row">
-                                        <span>Travel Protection Plan</span>
-                                        <span>{EXTRA_FEES.protectionPlan.toLocaleString('vi-VN')} đ</span>
+                                {discountAmount > 0 && (
+                                    <div className="price-row" style={{ color: '#15803d', fontWeight: 600 }}>
+                                        <span>Khuyến mãi</span>
+                                        <span>-{discountAmount.toLocaleString('vi-VN')} đ</span>
                                     </div>
                                 )}
                             </div>
@@ -713,7 +912,7 @@ export default function BookingPage() {
 
                             <div className="price-total">
                                 <span>Tổng cộng</span>
-                                <strong>{totalAmount.toLocaleString('vi-VN')} đ</strong>
+                                <strong>{finalAmount.toLocaleString('vi-VN')} đ</strong>
                             </div>
                         </div>
                     </div>

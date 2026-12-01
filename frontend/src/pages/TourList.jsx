@@ -32,6 +32,8 @@ export default function TourList() {
   const durationParam = searchParams.get('thoiLuong') || '';
   const giaMinParam = searchParams.get('giaMin') || '';
   const giaMaxParam = searchParams.get('giaMax') || '';
+  const maKhuyenMaiParam = searchParams.get('maKhuyenMai') || '';
+  const tenKMParam = searchParams.get('tenKM') || '';
 
   const effectiveSearchText = useMemo(() => {
     if (destinationParam && destinationParam !== 'new' && destinationParam !== 'all') {
@@ -397,6 +399,53 @@ export default function TourList() {
           </div>
         </div>
       </section>
+
+      {maKhuyenMaiParam && (
+        <div className="container" style={{ marginTop: 18 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              padding: '12px 16px',
+              borderRadius: 10,
+              background: '#f0fdf4',
+              border: '1px solid #bbf7d0',
+              color: '#166534',
+              fontSize: 14,
+            }}
+          >
+            <div>
+              Đang xem các tour áp dụng ưu đãi{' '}
+              <strong>{tenKMParam || `Mã #${maKhuyenMaiParam}`}</strong> — Chọn tour bên dưới và nhập mã{' '}
+              <strong>{maKhuyenMaiParam}</strong> ở bước đặt tour để được giảm giá.
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete('maKhuyenMai');
+                next.delete('tenKM');
+                setSearchParams(next);
+              }}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '1px solid #86efac',
+                background: '#ffffff',
+                color: '#166534',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: 13,
+              }}
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="container tour-layout fyt-layout-spaced">
         {/* CỘT TRÁI: BỘ LỌC */}
