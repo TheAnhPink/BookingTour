@@ -49,7 +49,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const dangXuat = async () => {
     try {
       await apiDangXuat();
-    } catch (e) {}
+    } catch (e) { }
     await AsyncStorage.removeItem('token');
     setUser(null);
   };
@@ -68,6 +68,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 };
 
 export const useAuth = () => {
+  // lấy các dưc liệu trong AuthContext ở trên
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth phải nằm trong AuthProvider');
   return context;

@@ -19,6 +19,8 @@ export const useThemVaoGio = () => {
   return useMutation({
     mutationFn: (data: any) => apiThemVaoGio(data),
     onSuccess: () => {
+      // đánh dấu dữ liệu dc lưu với khóa giỏ hàng đã cũ, 
+      // nó tự gọi use query để fetch lại
       queryClient.invalidateQueries({ queryKey: ['gioHang'] });
     },
   });
