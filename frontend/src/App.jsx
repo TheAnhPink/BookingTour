@@ -86,6 +86,7 @@ export default function App() {
                         <Route path="/cart" element={<CartPage />} />
                         <Route path="/account" element={<AccountPage />} />
                         <Route path="/payment/:maDonHang" element={<PaymentQrPage />} />
+                        <Route path="/payment-result" element={<PaymentQrPage />} />
 
                         {/* 7 TRANG LOẠI TOUR */}
                         <Route path="/loai-tour/tour-trong-nuoc" element={<TourTrongNuocPage />} />

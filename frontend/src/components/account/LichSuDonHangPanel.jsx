@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     Receipt,
     CalendarClock,
@@ -9,6 +10,7 @@ import {
     AlertCircle,
     Users,
     Calendar,
+    CreditCard,
 } from 'lucide-react';
 import { donHangKhachApi } from '../../api/booking/donHangKhachApi';
 import { parseAuthError } from '../../api/auth/authApi';
@@ -49,6 +51,7 @@ function layMauTrangThai(trangThai) {
 }
 
 export default function LichSuDonHangPanel() {
+    const navigate = useNavigate();
     const [boLocTrangThai, setBoLocTrangThai] = useState('ALL');
     const [danhSachDon, setDanhSachDon] = useState([]);
     const [dangTai, setDangTai] = useState(true);
@@ -403,6 +406,20 @@ export default function LichSuDonHangPanel() {
                                     </div>
 
                                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                        {don.trangThai === 'CHO_XU_LY' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const method = don.phuongThucThanhToan === 'VNPAY' ? 'VNPAY' : 'VIETQR';
+                                                    navigate(`/payment/${don.maDonHang}?method=${method}`);
+                                                }}
+                                                style={nutThanhToanNho}
+                                            >
+                                                <CreditCard size={14} />
+                                                <span>Thanh toán</span>
+                                            </button>
+                                        )}
+
                                         <button
                                             type="button"
                                             disabled={dangTaiChiTiet}
@@ -520,6 +537,23 @@ export default function LichSuDonHangPanel() {
                                         </div>
                                     )}
                                     <div>Trạng thái hoàn tiền: <strong>{donChiTiet.daHoanTien ? 'Đã hoàn tiền' : 'Chờ admin chuyển khoản'}</strong></div>
+                                </div>
+                            )}
+                            {donChiTiet.trangThai === 'CHO_XU_LY' && (
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 4 }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const pt = donChiTiet.danhSachThanhToan?.[0]?.phuongThuc;
+                                            const method = pt === 'VNPAY' ? 'VNPAY' : 'VIETQR';
+                                            setDonChiTiet(null);
+                                            navigate(`/payment/${donChiTiet.maDonHang}?method=${method}`);
+                                        }}
+                                        style={nutThanhToanNho}
+                                    >
+                                        <CreditCard size={15} />
+                                        <span>Thanh toán ngay</span>
+                                    </button>
                                 </div>
                             )}
                         </div>
@@ -795,6 +829,12 @@ const nutVienNho = {
     fontWeight: 600,
     fontSize: 13,
     cursor: 'pointer',
+};
+const nutThanhToanNho = {
+    ...nutVienNho,
+    border: '1px solid #16a34a',
+    background: '#16a34a',
+    color: '#ffffff',
 };
 const nutXanhNho = {
     ...nutVienNho,

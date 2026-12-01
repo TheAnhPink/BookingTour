@@ -16,6 +16,7 @@ public class TomTatDonHangKhachResponse {
     private BigDecimal thanhTien;
     private String trangThai;
     private String tenTrangThai;
+    private String phuongThucThanhToan;
 
     private Long maTour;
     private String tenTour;

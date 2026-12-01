@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  Linking,
   Modal,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axiosClient from '../api/axiosClient';
 import {
   apiChiTietDonHangCuaToi,
   apiDoiLichDonHang,
@@ -68,6 +71,16 @@ export default function LichSuDonHangSection() {
   const [soSaoChon, setSoSaoChon] = useState(5);
   const [noiDungDanhGia, setNoiDungDanhGia] = useState('');
   const [loiDanhGia, setLoiDanhGia] = useState('');
+
+  // Hop thoai thanh toan lai cho don cho thanh toan
+  const [donDangThanhToan, setDonDangThanhToan] = useState<any>(null);
+  const [phuongThucThanhToanLai, setPhuongThucThanhToanLai] = useState<'VIETQR' | 'VNPAY'>('VIETQR');
+  const [thongTinThanhToan, setThongTinThanhToan] = useState<any>(null);
+  const [dangTaiThanhToan, setDangTaiThanhToan] = useState(false);
+  const [trangThaiThanhToan, setTrangThaiThanhToan] = useState('DANG_CHO');
+  const [giayConLai, setGiayConLai] = useState(900);
+  const [loiThanhToan, setLoiThanhToan] = useState('');
+  const [dangGiaLapThanhToan, setDangGiaLapThanhToan] = useState(false);
 
   // Lay danh sach don hang bang TanStack Query
   const { data: danhSachDon = [], isLoading: dangTai } = useQuery({
@@ -251,6 +264,122 @@ export default function LichSuDonHangSection() {
     setLoiDanhGia('');
   };
 
+  const taiThongTinThanhToan = async (maDonHang: number, phuongThuc: 'VIETQR' | 'VNPAY') => {
+    try {
+      setDangTaiThanhToan(true);
+      setLoiThanhToan('');
+      const apiBase = String(axiosClient.defaults.baseURL || '').replace(/\/+$/, '');
+      const vnPayReturnPage =
+        phuongThuc === 'VNPAY' && apiBase ? `${apiBase}/public/thanh-toan/vnpay/return-page` : undefined;
+      const res = await axiosClient.get(`/public/thanh-toan/khoi-tao/${maDonHang}`, {
+        params: vnPayReturnPage
+          ? { phuongThuc, returnUrl: vnPayReturnPage }
+          : { phuongThuc },
+      });
+      const data = res.data;
+      setThongTinThanhToan(data);
+      const st = data?.trangThai || 'DANG_CHO';
+      const orderSt = data?.trangThaiDonHang;
+      if (st === 'DA_THANH_TOAN' || st === 'THANH_CONG') {
+        setTrangThaiThanhToan('DA_THANH_TOAN');
+        queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+      } else if (st === 'DA_HUY' || orderSt === 'DA_HUY') {
+        setTrangThaiThanhToan('DA_HUY');
+        setGiayConLai(0);
+        queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+      } else {
+        setTrangThaiThanhToan(st);
+        if (typeof data?.conLaiGiay === 'number') {
+          setGiayConLai(data.conLaiGiay);
+        }
+      }
+    } catch (err) {
+      setLoiThanhToan(parseAdminError(err, 'Không thể tải thông tin thanh toán cho đơn hàng này.').message);
+    } finally {
+      setDangTaiThanhToan(false);
+    }
+  };
+
+  const moHopThoaiThanhToan = (don: any, phuongThucMacDinh?: string) => {
+    const method: 'VIETQR' | 'VNPAY' =
+      (phuongThucMacDinh || don?.phuongThucThanhToan) === 'VNPAY' ? 'VNPAY' : 'VIETQR';
+    setDonDangThanhToan(don);
+    setPhuongThucThanhToanLai(method);
+    setThongTinThanhToan(null);
+    setTrangThaiThanhToan('DANG_CHO');
+    setGiayConLai(900);
+    setLoiThanhToan('');
+    taiThongTinThanhToan(don.maDonHang, method);
+  };
+
+  const kiemTraTrangThaiThanhToan = async () => {
+    if (!donDangThanhToan?.maDonHang) return;
+    try {
+      const res = await axiosClient.get(
+        `/public/thanh-toan/trang-thai/${donDangThanhToan.maDonHang}`
+      );
+      const st = res.data?.trangThai;
+      const orderSt = res.data?.trangThaiDonHang;
+      if (typeof res.data?.conLaiGiay === 'number') {
+        setGiayConLai(res.data.conLaiGiay);
+      }
+      if (st === 'DA_THANH_TOAN' || st === 'THANH_CONG') {
+        setTrangThaiThanhToan('DA_THANH_TOAN');
+        queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+      } else if (st === 'DA_HUY' || orderSt === 'DA_HUY') {
+        setTrangThaiThanhToan('DA_HUY');
+        setGiayConLai(0);
+        queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+      }
+    } catch {
+      // Bo qua loi mang tam thoi
+    }
+  };
+
+  const giaLapThanhToanThanhCong = async () => {
+    if (!donDangThanhToan?.maDonHang || dangGiaLapThanhToan) return;
+    try {
+      setDangGiaLapThanhToan(true);
+      await axiosClient.post(
+        `/public/thanh-toan/vietqr/gia-lap-thanh-cong/${donDangThanhToan.maDonHang}`
+      );
+      setTrangThaiThanhToan('DA_THANH_TOAN');
+      queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+    } catch (err) {
+      setLoiThanhToan(parseAdminError(err, 'Không thể giả lập thanh toán.').message);
+    } finally {
+      setDangGiaLapThanhToan(false);
+    }
+  };
+
+  // Dem nguoc thoi gian thanh toan trong modal thanh toan lai
+  useEffect(() => {
+    const daXong =
+      trangThaiThanhToan === 'DA_THANH_TOAN' ||
+      trangThaiThanhToan === 'THANH_CONG' ||
+      trangThaiThanhToan === 'DA_HUY';
+    if (!donDangThanhToan?.maDonHang || daXong) return;
+
+    const tick = setInterval(() => {
+      setGiayConLai((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [donDangThanhToan?.maDonHang, trangThaiThanhToan]);
+
+  // Tu dong kiem tra trang thai thanh toan moi 4 giay trong modal thanh toan lai
+  useEffect(() => {
+    const daXong =
+      trangThaiThanhToan === 'DA_THANH_TOAN' ||
+      trangThaiThanhToan === 'THANH_CONG' ||
+      trangThaiThanhToan === 'DA_HUY';
+    if (!donDangThanhToan?.maDonHang || daXong) return;
+
+    const timer = setInterval(() => {
+      kiemTraTrangThaiThanhToan();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [donDangThanhToan?.maDonHang, trangThaiThanhToan]);
+
   const xuLyGuiDanhGia = async () => {
     if (!donDangDanhGia || dangGuiDanhGia) return;
     setLoiDanhGia('');
@@ -364,6 +493,16 @@ export default function LichSuDonHangSection() {
               <Text style={styles.giaTien}>{formatPrice(Number(don.thanhTien || 0))}</Text>
 
               <View style={styles.hangNut}>
+                {don.trangThai === 'CHO_XU_LY' && (
+                  <TouchableOpacity
+                    style={styles.nutThanhToan}
+                    onPress={() => moHopThoaiThanhToan(don)}
+                  >
+                    <Ionicons name="card-outline" size={14} color="#ffffff" />
+                    <Text style={styles.chuNutThanhToan}>Thanh toán</Text>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity
                   style={styles.nutVien}
                   disabled={dangTaiChiTiet}
@@ -474,6 +613,20 @@ export default function LichSuDonHangSection() {
                     Trạng thái: {donChiTiet.daHoanTien ? 'Đã hoàn tiền' : 'Chờ admin chuyển khoản'}
                   </Text>
                 </View>
+              )}
+
+              {donChiTiet.trangThai === 'CHO_XU_LY' && (
+                <TouchableOpacity
+                  style={[styles.nutChinhDam, { backgroundColor: '#16a34a' }]}
+                  onPress={() => {
+                    const pt = donChiTiet.danhSachThanhToan?.[0]?.phuongThuc;
+                    const donTam = donChiTiet;
+                    setDonChiTiet(null);
+                    moHopThoaiThanhToan(donTam, pt);
+                  }}
+                >
+                  <Text style={styles.chuNutDam}>Thanh toán ngay</Text>
+                </TouchableOpacity>
               )}
             </ScrollView>
           )}
@@ -815,6 +968,191 @@ export default function LichSuDonHangSection() {
           )}
         </View>
       </Modal>
+
+      {/* Hop thoai thanh toan lai don hang cho thanh toan */}
+      <Modal
+        visible={Boolean(donDangThanhToan)}
+        animationType="slide"
+        onRequestClose={() => setDonDangThanhToan(null)}
+      >
+        <View style={styles.manHinhModal}>
+          <View style={styles.dauModal}>
+            <Text style={styles.tieuDeModal}>
+              Thanh toán đơn #{donDangThanhToan?.maDonHang}
+            </Text>
+            <TouchableOpacity onPress={() => setDonDangThanhToan(null)} style={styles.nutDong}>
+              <Ionicons name="close" size={20} color="#0f172a" />
+            </TouchableOpacity>
+          </View>
+
+          {donDangThanhToan && (() => {
+            const daThanhToan =
+              trangThaiThanhToan === 'DA_THANH_TOAN' || trangThaiThanhToan === 'THANH_CONG';
+            const daHetHan = trangThaiThanhToan === 'DA_HUY';
+            const phut = Math.floor(Math.max(0, giayConLai) / 60);
+            const giay = Math.max(0, giayConLai) % 60;
+            const chuDemNguoc = `${String(phut).padStart(2, '0')}:${String(giay).padStart(2, '0')}`;
+
+            return (
+              <ScrollView contentContainerStyle={styles.thanModal}>
+                <View style={styles.oThongTin}>
+                  <Text style={styles.tieuDeO}>{donDangThanhToan.tenTour}</Text>
+                  <Text style={styles.giaTien}>
+                    {formatPrice(Number(thongTinThanhToan?.soTien ?? donDangThanhToan.thanhTien ?? 0))}
+                  </Text>
+                  {!daThanhToan && !daHetHan && (
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '700',
+                        color: giayConLai <= 180 ? '#b91c1c' : '#b45309',
+                      }}
+                    >
+                      Thời gian thanh toán còn lại: {chuDemNguoc}
+                    </Text>
+                  )}
+                </View>
+
+                {loiThanhToan ? (
+                  <View style={[styles.oThongBao, styles.oThongBaoLoi]}>
+                    <Text style={{ color: '#991b1b', fontSize: 13 }}>{loiThanhToan}</Text>
+                  </View>
+                ) : null}
+
+                {daThanhToan ? (
+                  <View style={[styles.oThongTin, { alignItems: 'center', paddingVertical: 20, gap: 8 }]}>
+                    <Ionicons name="checkmark-circle" size={48} color="#15803d" />
+                    <Text style={[styles.tieuDeO, { color: '#15803d', fontSize: 17 }]}>
+                      Thanh toán thành công!
+                    </Text>
+                    <Text style={[styles.chuMo, { textAlign: 'center' }]}>
+                      Đơn hàng #{donDangThanhToan.maDonHang} đã được xác nhận.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.nutChinhDam, { width: '100%' }]}
+                      onPress={() => setDonDangThanhToan(null)}
+                    >
+                      <Text style={styles.chuNutDam}>Đóng</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : daHetHan ? (
+                  <View style={[styles.oThongTin, { alignItems: 'center', paddingVertical: 20, gap: 8 }]}>
+                    <Ionicons name="close-circle" size={48} color="#dc2626" />
+                    <Text style={[styles.tieuDeO, { color: '#dc2626', fontSize: 16 }]}>
+                      Đơn hàng đã hết hạn thanh toán
+                    </Text>
+                    <Text style={[styles.chuMo, { textAlign: 'center' }]}>
+                      Đơn hàng #{donDangThanhToan.maDonHang} đã tự động hủy do quá thời hạn 15 phút.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.nutChinhDam, { width: '100%' }]}
+                      onPress={() => setDonDangThanhToan(null)}
+                    >
+                      <Text style={styles.chuNutDam}>Đóng</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={styles.nhan}>Chọn phương thức thanh toán</Text>
+                    <View style={styles.hangLoc}>
+                      {([
+                        { id: 'VIETQR', label: 'Chuyển khoản VietQR' },
+                        { id: 'VNPAY', label: 'Cổng VNPay' },
+                      ] as const).map((opt) => {
+                        const dangChon = phuongThucThanhToanLai === opt.id;
+                        return (
+                          <TouchableOpacity
+                            key={opt.id}
+                            style={[styles.theLoc, dangChon && styles.theLocDangChon]}
+                            onPress={() => {
+                              setPhuongThucThanhToanLai(opt.id);
+                              taiThongTinThanhToan(donDangThanhToan.maDonHang, opt.id);
+                            }}
+                          >
+                            <Text style={[styles.chuTheLoc, dangChon && styles.chuTheLocDangChon]}>
+                              {opt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {dangTaiThanhToan ? (
+                      <View style={{ paddingVertical: 28, alignItems: 'center' }}>
+                        <ActivityIndicator size="large" color="#0f172a" />
+                        <Text style={[styles.chuMo, { marginTop: 8 }]}>
+                          Đang tải thông tin thanh toán...
+                        </Text>
+                      </View>
+                    ) : phuongThucThanhToanLai === 'VNPAY' && thongTinThanhToan?.paymentUrl ? (
+                      <View style={styles.oThongTin}>
+                        <Text style={styles.tieuDeO}>Thanh toán qua cổng VNPay</Text>
+                        <Text style={styles.chuMo}>
+                          Nhấn nút bên dưới để mở cổng thanh toán VNPay. Sau khi thanh toán xong, ứng dụng sẽ tự động cập nhật trạng thái đơn hàng.
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.nutChinhDam}
+                          onPress={() => Linking.openURL(thongTinThanhToan.paymentUrl)}
+                        >
+                          <Text style={styles.chuNutDam}>Mở trang thanh toán VNPay</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.nutVien, { alignItems: 'center', paddingVertical: 11 }]}
+                          onPress={kiemTraTrangThaiThanhToan}
+                        >
+                          <Text style={styles.chuNutVien}>Kiểm tra trạng thái thanh toán</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : thongTinThanhToan?.qrUrl ? (
+                      <View style={[styles.oThongTin, { alignItems: 'center', gap: 10 }]}>
+                        <Text style={styles.tieuDeO}>Quét mã VietQR để thanh toán</Text>
+                        <Image
+                          source={{ uri: thongTinThanhToan.qrUrl }}
+                          style={{ width: 220, height: 220, borderRadius: 10, backgroundColor: '#f8fafc' }}
+                          resizeMode="contain"
+                        />
+                        <View style={{ width: '100%', gap: 4 }}>
+                          <Text style={styles.chuNoiDung}>
+                            Ngân hàng: <Text style={{ fontWeight: '700' }}>{thongTinThanhToan.bankId || 'MB'}</Text>
+                          </Text>
+                          <Text style={styles.chuNoiDung}>
+                            Số tài khoản: <Text style={{ fontWeight: '700' }}>{thongTinThanhToan.accountNo || '040905300905'}</Text>
+                          </Text>
+                          <Text style={styles.chuNoiDung}>
+                            Chủ tài khoản: <Text style={{ fontWeight: '700' }}>{thongTinThanhToan.accountName || 'LE THE ANH'}</Text>
+                          </Text>
+                          <Text style={styles.chuNoiDung}>
+                            Số tiền: <Text style={{ fontWeight: '700', color: '#dc2626' }}>{formatPrice(Number(thongTinThanhToan.soTien || 0))}</Text>
+                          </Text>
+                          <Text style={styles.chuNoiDung}>
+                            Nội dung CK: <Text style={{ fontWeight: '700' }}>{thongTinThanhToan.noiDung}</Text>
+                          </Text>
+                        </View>
+                        <Text style={[styles.chuMo, { textAlign: 'center' }]}>
+                          Hệ thống tự động kiểm tra trạng thái thanh toán mỗi 4 giây...
+                        </Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.nutVien,
+                            { width: '100%', alignItems: 'center', paddingVertical: 11 },
+                            dangGiaLapThanhToan && { opacity: 0.6 },
+                          ]}
+                          disabled={dangGiaLapThanhToan}
+                          onPress={giaLapThanhToanThanhCong}
+                        >
+                          <Text style={styles.chuNutVien}>
+                            {dangGiaLapThanhToan ? 'Đang xử lý...' : 'Giả lập thanh toán thành công (Demo)'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+                  </>
+                )}
+              </ScrollView>
+            );
+          })()}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -869,6 +1207,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   chuNutVien: { fontSize: 12.5, fontWeight: '600', color: '#0f172a' },
+  nutThanhToan: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#16a34a',
+  },
+  chuNutThanhToan: { fontSize: 12.5, fontWeight: '700', color: '#ffffff' },
   nutXanh: {
     paddingHorizontal: 11,
     paddingVertical: 7,

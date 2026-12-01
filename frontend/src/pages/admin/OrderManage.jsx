@@ -357,23 +357,14 @@ export default function OrderManage() {
                 />
             )}
 
-            <ConfirmModal
-                open={Boolean(confirmRefundTarget)}
-                variant="success"
-                icon={<Banknote size={22} strokeWidth={2} />}
-                title="Xác nhận đã hoàn tiền"
-                message={
-                    confirmRefundTarget
-                        ? `Xác nhận bạn đã chuyển khoản hoàn tiền ${formatCurrency(confirmRefundTarget.soTienHoan)} cho đơn hàng #${confirmRefundTarget.maDonHang}?`
-                        : ''
-                }
-                detail="Sau khi xác nhận, trạng thái hoàn tiền của đơn hàng sẽ chuyển sang 'Đã hoàn tiền' và không thể hoàn tác."
-                confirmText="Đã chuyển khoản hoàn tiền"
-                cancelText="Đóng"
-                loading={confirmRefundMut.isPending}
-                onConfirm={handleExecuteConfirmRefund}
-                onCancel={() => setConfirmRefundTarget(null)}
-            />
+            {confirmRefundTarget && (
+                <RefundOrderModal
+                    maDonHang={confirmRefundTarget.maDonHang}
+                    loading={confirmRefundMut.isPending}
+                    onConfirm={handleExecuteConfirmRefund}
+                    onClose={() => setConfirmRefundTarget(null)}
+                />
+            )}
         </div>
     );
 }
@@ -472,27 +463,16 @@ function OrderDetailModal({ maDonHang, onClose, onRequestCancel, onRequestConfir
                                                 <button
                                                     type="button"
                                                     className="tm-btn-primary"
-                                                    onClick={() => onRequestConfirmRefund(order)}
+                                                    onClick={() => {
+                                                        onClose();
+                                                        onRequestConfirmRefund(order);
+                                                    }}
                                                 >
-                                                    Xác nhận đã hoàn tiền
+                                                    Đi đến hoàn tiền
                                                 </button>
                                             </div>
                                         )}
                                     </div>
-
-                                    {order.canHoanTien && order.qrHoanTienUrl && (
-                                        <div className="om-qr-box">
-                                            <div className="om-qr-label">Quét mã VietQR để hoàn tiền</div>
-                                            <img
-                                                src={order.qrHoanTienUrl}
-                                                alt={`VietQR hoàn tiền đơn ${order.maDonHang}`}
-                                                className="om-qr-img"
-                                            />
-                                            <div className="tm-tour-dest" style={{ textAlign: 'center' }}>
-                                                Nội dung: Hoan tien don {order.maDonHang}
-                                            </div>
-                                        </div>
-                                    )}
                                 </div>
                             )}
 
@@ -814,6 +794,97 @@ function CancelOrderModal({ maDonHang, onClose, onSuccess }) {
                         )}
                     </div>
                 </form>
+            </div>
+        </div>
+    );
+}
+
+// Modal Hoàn tiền riêng (hiện thông tin tài khoản khách + mã VietQR để chuyển khoản)
+function RefundOrderModal({ maDonHang, loading, onConfirm, onClose }) {
+    const { data: order, isLoading, isError, error } = useAdminOrderDetail(maDonHang, Boolean(maDonHang));
+
+    return (
+        <div className="om-backdrop" onClick={onClose}>
+            <div className="om-modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+                <div className="om-modal-header">
+                    <div>
+                        <h3 className="om-modal-title">Hoàn tiền đơn hàng #{maDonHang}</h3>
+                        <div className="tm-tour-dest" style={{ marginTop: 4 }}>
+                            Kiểm tra thông tin tài khoản khách hàng, chuyển khoản và xác nhận hoàn tiền.
+                        </div>
+                    </div>
+                    <button type="button" className="om-close-btn" onClick={onClose} aria-label="Đóng">
+                        <X size={16} />
+                    </button>
+                </div>
+
+                <div className="om-modal-body">
+                    {isLoading ? (
+                        <div className="tm-state-cell">Đang tải thông tin hoàn tiền...</div>
+                    ) : isError ? (
+                        <div className="tm-notice tm-notice--error">
+                            {parseAdminOrderError(error, 'Không thể tải thông tin hoàn tiền.').message}
+                        </div>
+                    ) : order ? (
+                        <div className="om-refund-box" style={{ margin: 0 }}>
+                            <div className="om-refund-info">
+                                <h4 className="om-section-title">Thông tin chuyển khoản</h4>
+                                <div className="om-kv"><span>Khách hàng:</span><strong>{order.tenKhachHang || '—'}</strong></div>
+                                <div className="om-kv"><span>Ngân hàng:</span><strong>{order.nganHangHoanTien || '—'}</strong></div>
+                                <div className="om-kv"><span>Số tài khoản:</span><strong>{order.soTaiKhoanHoanTien || '—'}</strong></div>
+                                <div className="om-kv"><span>Chủ tài khoản:</span><strong>{order.tenChuTaiKhoan || '—'}</strong></div>
+                                <div className="om-kv">
+                                    <span>Số tiền hoàn:</span>
+                                    <strong style={{ color: '#059669', fontSize: 16 }}>
+                                        {formatCurrency(order.soTienHoan)}
+                                    </strong>
+                                </div>
+                                <div className="om-kv">
+                                    <span>Nội dung CK:</span>
+                                    <strong>Hoan tien don {order.maDonHang}</strong>
+                                </div>
+                            </div>
+
+                            <div className="om-qr-box">
+                                {order.qrHoanTienUrl ? (
+                                    <>
+                                        <div className="om-qr-label">Quét mã VietQR để hoàn tiền</div>
+                                        <img
+                                            src={order.qrHoanTienUrl}
+                                            alt={`VietQR hoàn tiền đơn ${order.maDonHang}`}
+                                            className="om-qr-img"
+                                        />
+                                    </>
+                                ) : (
+                                    <div className="tm-tour-dest" style={{ textAlign: 'center', padding: 12 }}>
+                                        Ngân hàng chưa hỗ trợ QR tự động, vui lòng chuyển khoản thủ công theo thông tin bên cạnh.
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : null}
+                </div>
+
+                <div className="om-modal-footer">
+                    <button
+                        type="button"
+                        className="tm-btn-secondary"
+                        style={{ height: 40, padding: '0 16px', fontSize: 14 }}
+                        onClick={onClose}
+                        disabled={loading}
+                    >
+                        Đóng
+                    </button>
+                    <button
+                        type="button"
+                        className="tm-btn-primary"
+                        style={{ height: 40, padding: '0 18px', fontSize: 14, background: '#059669' }}
+                        onClick={onConfirm}
+                        disabled={loading || isLoading}
+                    >
+                        {loading ? 'Đang xác nhận...' : 'Xác nhận đã hoàn tiền'}
+                    </button>
+                </div>
             </div>
         </div>
     );

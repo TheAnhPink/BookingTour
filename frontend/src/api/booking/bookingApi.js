@@ -5,9 +5,11 @@ export const bookingApi = {
         return axiosClient.post('/dat-tour', payload);
     },
 
-    khoiTaoThanhToan(maDonHang, phuongThuc = 'VIETQR') {
+    khoiTaoThanhToan(maDonHang, phuongThuc = 'VIETQR', returnUrl) {
+        const params = { phuongThuc };
+        if (returnUrl) params.returnUrl = returnUrl;
         return axiosClient.get(`/public/thanh-toan/khoi-tao/${maDonHang}`, {
-            params: { phuongThuc }
+            params
         });
     },
 

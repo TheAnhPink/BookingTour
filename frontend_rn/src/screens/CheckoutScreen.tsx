@@ -458,8 +458,16 @@ export default function CheckoutScreen({ route, navigation }: any) {
       // Khởi tạo thông tin thanh toán (VietQR hoặc VNPay)
       setLoadingPayment(true);
       const payType = paymentMethod === 'VNPAY' ? 'VNPAY' : 'VIETQR';
+      const apiBase = String(axiosClient.defaults.baseURL || '').replace(/\/+$/, '');
+      const vnPayReturnPage =
+        payType === 'VNPAY' && apiBase ? `${apiBase}/public/thanh-toan/vnpay/return-page` : undefined;
       const payRes = await axiosClient.get(
-        `/public/thanh-toan/khoi-tao/${order.maDonHang}?phuongThuc=${payType}`
+        `/public/thanh-toan/khoi-tao/${order.maDonHang}`,
+        {
+          params: vnPayReturnPage
+            ? { phuongThuc: payType, returnUrl: vnPayReturnPage }
+            : { phuongThuc: payType },
+        }
       );
       setPaymentInfo(payRes.data);
       setPaymentStatus(payRes.data?.trangThai || 'DANG_CHO');
@@ -474,28 +482,27 @@ export default function CheckoutScreen({ route, navigation }: any) {
     }
   };
 
-  // Dong ho dem nguoc 15 phut
-  useEffect(() => {
-    const isDone =
-      paymentStatus === 'DA_THANH_TOAN' ||
-      paymentStatus === 'THANH_CONG' ||
-      paymentStatus === 'DA_HUY';
-    if (!createdOrder?.maDonHang || isDone || paymentMethod !== 'CHUYEN_KHOAN') return;
-
-    const tick = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(tick);
-  }, [createdOrder?.maDonHang, paymentStatus, paymentMethod]);
-
-  // Tự động kiểm tra trạng thái thanh toán VietQR mỗi 4 giây (nhận tiền thật từ webhook SePay)
+  // Dong ho dem nguoc 15 phut (cho ca VietQR va VNPay)
   useEffect(() => {
     const isDone =
       paymentStatus === 'DA_THANH_TOAN' ||
       paymentStatus === 'THANH_CONG' ||
       paymentStatus === 'DA_HUY';
     if (!createdOrder?.maDonHang || isDone) return;
-    if (paymentMethod !== 'CHUYEN_KHOAN') return;
+
+    const tick = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [createdOrder?.maDonHang, paymentStatus]);
+
+  // Tự động kiểm tra trạng thái thanh toán mỗi 4 giây (cho cả VietQR và VNPay)
+  useEffect(() => {
+    const isDone =
+      paymentStatus === 'DA_THANH_TOAN' ||
+      paymentStatus === 'THANH_CONG' ||
+      paymentStatus === 'DA_HUY';
+    if (!createdOrder?.maDonHang || isDone) return;
 
     const timer = setInterval(async () => {
       try {
@@ -518,7 +525,28 @@ export default function CheckoutScreen({ route, navigation }: any) {
     }, 4000);
 
     return () => clearInterval(timer);
-  }, [createdOrder?.maDonHang, paymentStatus, paymentMethod]);
+  }, [createdOrder?.maDonHang, paymentStatus]);
+
+  const handleCheckPaymentStatus = async () => {
+    if (!createdOrder?.maDonHang) return;
+    try {
+      const res = await axiosClient.get(
+        `/public/thanh-toan/trang-thai/${createdOrder.maDonHang}`
+      );
+      const st = res.data?.trangThai;
+      const orderSt = res.data?.trangThaiDonHang;
+      if (typeof res.data?.conLaiGiay === 'number') {
+        setSecondsLeft(res.data.conLaiGiay);
+      }
+      if (st === 'DA_THANH_TOAN' || st === 'THANH_CONG') {
+        setPaymentStatus('DA_THANH_TOAN');
+      } else if (st === 'DA_HUY' || orderSt === 'DA_HUY') {
+        setPaymentStatus('DA_HUY');
+      }
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời
+    }
+  };
 
   const handleSimulateSuccess = async () => {
     if (!createdOrder?.maDonHang || simulating) return;
@@ -645,7 +673,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
                   <View style={{ gap: 12 }}>
                     <Text style={styles.cardTitle}>Thanh toán qua cổng VNPay</Text>
                     <Text style={styles.mutedText}>
-                      Nhấn nút bên dưới để mở cổng thanh toán VNPay cho đơn hàng #{createdOrder.maDonHang}.
+                      Nhấn nút bên dưới để mở cổng thanh toán VNPay cho đơn hàng #{createdOrder.maDonHang}. Sau khi hoàn tất, ứng dụng sẽ tự động cập nhật trạng thái.
                     </Text>
                     <TouchableOpacity
                       style={styles.primaryBtn}
@@ -653,6 +681,13 @@ export default function CheckoutScreen({ route, navigation }: any) {
                     >
                       <Ionicons name="open-outline" size={18} color="#fff" />
                       <Text style={styles.primaryBtnText}>Mở trang thanh toán VNPay</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.secondaryBtn}
+                      onPress={handleCheckPaymentStatus}
+                    >
+                      <Ionicons name="refresh-outline" size={18} color="#0f172a" />
+                      <Text style={styles.secondaryBtnText}>Kiểm tra trạng thái thanh toán</Text>
                     </TouchableOpacity>
                   </View>
                 ) : paymentInfo?.qrUrl ? (

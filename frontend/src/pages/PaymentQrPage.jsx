@@ -15,7 +15,8 @@ export default function PaymentQrPage() {
     const [searchParams] = useSearchParams();
 
     const vnpTxnRef = searchParams.get('vnp_TxnRef');
-    const maDonHang = paramOrderId || vnpTxnRef;
+    const parsedTxnOrderId = vnpTxnRef ? vnpTxnRef.split('_')[0] : null;
+    const maDonHang = paramOrderId || parsedTxnOrderId;
     const method = (searchParams.get('method') || 'VIETQR').toUpperCase();
 
     const [paymentInfo, setPaymentInfo] = useState(null);
@@ -65,8 +66,11 @@ export default function PaymentQrPage() {
             };
         }
 
+        const returnUrl =
+            method === 'VNPAY' ? `${window.location.origin}/payment-result` : undefined;
+
         bookingApi
-            .khoiTaoThanhToan(maDonHang, method)
+            .khoiTaoThanhToan(maDonHang, method, returnUrl)
             .then(res => {
                 if (!active) return;
                 const data = res.data;
@@ -165,7 +169,16 @@ export default function PaymentQrPage() {
                 <div className="payment-card">
                     <h3>Thông báo thanh toán</h3>
                     <p className="payment-error-text">{error}</p>
-                    <Link to="/" className="btn-home">Quay về trang chủ</Link>
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                        {maDonHang && (
+                            <Link to={`/payment/${maDonHang}?method=VNPAY`} className="btn-home">
+                                Thử thanh toán VNPay lại
+                            </Link>
+                        )}
+                        <Link to="/" className="btn-home" style={{ background: '#475569' }}>
+                            Quay về trang chủ
+                        </Link>
+                    </div>
                 </div>
             </div>
         );
@@ -243,11 +256,11 @@ export default function PaymentQrPage() {
                         <div className="payment-info-list">
                             <div>
                                 <span>Ngân hàng:</span>
-                                <strong>{paymentInfo?.bankId || 'BIDV'}</strong>
+                                <strong>{paymentInfo?.bankId || 'MB'}</strong>
                             </div>
                             <div>
                                 <span>Số tài khoản:</span>
-                                <strong>{paymentInfo?.accountNo || '6513141365'}</strong>
+                                <strong>{paymentInfo?.accountNo || '040905300905'}</strong>
                             </div>
                             <div>
                                 <span>Chủ tài khoản:</span>

@@ -273,7 +273,7 @@ export default function AdminOrderScreen() {
         />
       )}
 
-      {/* Modal chi tiết đơn hàng + VietQR hoàn tiền */}
+      {/* Modal chi tiết đơn hàng */}
       {detailOrderId !== null && (
         <OrderDetailModal
           maDonHang={detailOrderId}
@@ -282,7 +282,10 @@ export default function AdminOrderScreen() {
             setDetailOrderId(null);
             setCancelOrderId(id);
           }}
-          onRequestRefund={(order) => setConfirmRefundTarget(order)}
+          onRequestRefund={(order) => {
+            setDetailOrderId(null);
+            setConfirmRefundTarget(order);
+          }}
         />
       )}
 
@@ -298,22 +301,15 @@ export default function AdminOrderScreen() {
         />
       )}
 
-      <ConfirmDialog
-        visible={Boolean(confirmRefundTarget)}
-        variant="success"
-        title="Xác nhận đã hoàn tiền"
-        message={
-          confirmRefundTarget
-            ? `Xác nhận đã chuyển khoản hoàn ${formatCurrency(confirmRefundTarget.soTienHoan)} cho đơn #${confirmRefundTarget.maDonHang}?`
-            : ''
-        }
-        detail="Trạng thái hoàn tiền sẽ chuyển sang 'Đã hoàn tiền' và không thể hoàn tác."
-        confirmText="Đã hoàn tiền"
-        cancelText="Đóng"
-        loading={confirmRefundMut.isPending}
-        onConfirm={handleConfirmRefund}
-        onCancel={() => setConfirmRefundTarget(null)}
-      />
+      {/* Modal hoàn tiền (hiện thông tin TK + mã VietQR để chuyển khoản) */}
+      {confirmRefundTarget && (
+        <RefundOrderModal
+          maDonHang={confirmRefundTarget.maDonHang}
+          loadingConfirm={confirmRefundMut.isPending}
+          onClose={() => setConfirmRefundTarget(null)}
+          onConfirm={handleConfirmRefund}
+        />
+      )}
     </View>
   );
 }
@@ -379,29 +375,14 @@ function OrderDetailModal({
                   <KV label="Số tiền hoàn" value={formatCurrency(order.soTienHoan)} bold />
                   {Number(order.soTienHoan || 0) > 0 && (
                     <>
+                      <KV
+                        label="Trạng thái hoàn"
+                        value={order.daHoanTien ? 'Đã hoàn tiền' : 'Chờ hoàn tiền'}
+                      />
                       <KV label="Ngân hàng" value={order.nganHangHoanTien || '—'} />
                       <KV label="Số tài khoản" value={order.soTaiKhoanHoanTien || '—'} />
                       <KV label="Chủ tài khoản" value={order.tenChuTaiKhoan || '—'} />
                     </>
-                  )}
-
-                  {order.canHoanTien && (
-                    <View style={styles.qrBox}>
-                      {order.qrHoanTienUrl ? (
-                        <>
-                          <Text style={styles.qrTitle}>Quét mã VietQR để hoàn tiền</Text>
-                          <Image source={{ uri: order.qrHoanTienUrl }} style={styles.qrImage} resizeMode="contain" />
-                        </>
-                      ) : (
-                        <Text style={styles.qrTitle}>Chuyển khoản thủ công theo thông tin trên</Text>
-                      )}
-                      <TouchableOpacity
-                        style={styles.primaryFullBtn}
-                        onPress={() => onRequestRefund(order)}
-                      >
-                        <Text style={styles.primaryFullBtnText}>Xác nhận đã hoàn tiền</Text>
-                      </TouchableOpacity>
-                    </View>
                   )}
                 </View>
               )}
@@ -443,8 +424,105 @@ function OrderDetailModal({
               <Text style={styles.actDangerText}>Hủy đơn đặt tour</Text>
             </TouchableOpacity>
           )}
+          {order?.canHoanTien && (
+            <TouchableOpacity
+              style={[styles.footerBtn, styles.actSuccess]}
+              onPress={() => onRequestRefund(order)}
+            >
+              <Text style={styles.actSuccessText}>Hoàn tiền</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={[styles.footerBtn, styles.btnDark]} onPress={onClose}>
             <Text style={styles.btnDarkText}>Đóng</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// Modal Hoàn tiền riêng (hiện đầy đủ thông tin chuyển khoản + mã VietQR)
+function RefundOrderModal({
+  maDonHang,
+  loadingConfirm,
+  onClose,
+  onConfirm,
+}: {
+  maDonHang: number;
+  loadingConfirm: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const { data: order, isLoading, isError, error } = useQuery({
+    queryKey: ['rnAdminOrderDetail', maDonHang],
+    queryFn: () => adminOrderApi.getOrderDetail(maDonHang),
+  });
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalScreen}>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>Hoàn tiền đơn #{maDonHang}</Text>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Ionicons name="close" size={20} color="#0f172a" />
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.modalBody}>
+          {isLoading ? (
+            <ActivityIndicator size="large" color="#059669" style={{ marginTop: 30 }} />
+          ) : isError ? (
+            <Text style={styles.noticeErrorText}>
+              {parseAdminError(error, 'Không thể tải thông tin hoàn tiền.').message}
+            </Text>
+          ) : order ? (
+            <>
+              <View style={styles.detailBox}>
+                <Text style={styles.detailHeading}>Thông tin chuyển khoản hoàn tiền</Text>
+                <KV label="Khách hàng" value={order.tenKhachHang || '—'} />
+                <KV label="Ngân hàng" value={order.nganHangHoanTien || '—'} bold />
+                <KV label="Số tài khoản" value={order.soTaiKhoanHoanTien || '—'} bold />
+                <KV label="Chủ tài khoản" value={order.tenChuTaiKhoan || '—'} bold />
+                <KV label="Số tiền hoàn" value={formatCurrency(order.soTienHoan)} bold />
+                <KV label="Nội dung CK" value={`Hoan tien don ${order.maDonHang}`} />
+              </View>
+
+              <View style={styles.qrBox}>
+                {order.qrHoanTienUrl ? (
+                  <>
+                    <Text style={styles.qrTitle}>Quét mã VietQR để chuyển khoản hoàn tiền</Text>
+                    <Image
+                      source={{ uri: order.qrHoanTienUrl }}
+                      style={styles.qrImage}
+                      resizeMode="contain"
+                    />
+                  </>
+                ) : (
+                  <Text style={styles.mutedText}>
+                    Ngân hàng này chưa tạo được mã QR tự động, vui lòng chuyển khoản thủ công theo thông tin phía trên.
+                  </Text>
+                )}
+              </View>
+
+              <Text style={[styles.mutedText, { textAlign: 'center' }]}>
+                Sau khi đã chuyển khoản xong, bấm nút xác nhận bên dưới để đổi trạng thái sang &ldquo;Đã hoàn tiền&rdquo;.
+              </Text>
+            </>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.modalFooter}>
+          <TouchableOpacity style={[styles.footerBtn, styles.actNeutral]} onPress={onClose} disabled={loadingConfirm}>
+            <Text style={styles.actNeutralText}>Đóng</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.footerBtn, { backgroundColor: '#059669' }, loadingConfirm && { opacity: 0.6 }]}
+            onPress={onConfirm}
+            disabled={loadingConfirm || isLoading}
+          >
+            <Text style={styles.btnDarkText}>
+              {loadingConfirm ? 'Đang xác nhận...' : 'Xác nhận đã hoàn tiền'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

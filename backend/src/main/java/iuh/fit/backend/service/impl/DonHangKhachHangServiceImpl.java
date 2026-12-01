@@ -90,6 +90,11 @@ public class DonHangKhachHangServiceImpl implements DonHangKhachHangService {
                     ? layTienAnToan(donHang.getThanhTien()).subtract(tienPhat).max(BigDecimal.ZERO)
                     : BigDecimal.ZERO;
 
+            String phuongThucThanhToan = thanhToanRepository
+                    .findTopByDonHang_MaDonHangOrderByThoiGianDesc(donHang.getMaDonHang())
+                    .map(tt -> tt.getPhuongThuc() != null ? tt.getPhuongThuc().name() : "CHUYEN_KHOAN")
+                    .orElse("CHUYEN_KHOAN");
+
             ketQua.add(TomTatDonHangKhachResponse.builder()
                     .maDonHang(donHang.getMaDonHang())
                     .ngayDat(donHang.getNgayDat())
@@ -98,6 +103,7 @@ public class DonHangKhachHangServiceImpl implements DonHangKhachHangService {
                     .thanhTien(donHang.getThanhTien())
                     .trangThai(donHang.getTrangThai().name())
                     .tenTrangThai(daHoanThanh ? "Hoàn thành" : dinhDangTrangThai(donHang.getTrangThai()))
+                    .phuongThucThanhToan(phuongThucThanhToan)
                     .maTour(tour != null ? tour.getMaTour() : null)
                     .tenTour(tour != null ? tour.getTenTour() : "Tour du lịch")
                     .hinhAnhTour(tour != null ? tour.getHinhAnhChinh() : null)

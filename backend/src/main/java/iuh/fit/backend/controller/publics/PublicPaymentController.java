@@ -7,6 +7,7 @@ import iuh.fit.backend.service.TuDongHuyDonQuaHanService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -58,6 +59,7 @@ public class PublicPaymentController {
     public ResponseEntity<?> khoiTaoThanhToan(
             @PathVariable Long maDonHang,
             @RequestParam(defaultValue = "VIETQR") String phuongThuc,
+            @RequestParam(required = false) String returnUrl,
             HttpServletRequest request) {
 
         DonHang donHang = donHangRepository.findById(maDonHang)
@@ -74,7 +76,8 @@ public class PublicPaymentController {
         String noiDung = "WWWTRAVEL DH" + donHang.getMaDonHang();
 
         if ("VNPAY".equalsIgnoreCase(phuongThuc)) {
-            String paymentUrl = buildVnPayUrl(maDonHang, soTien, noiDung, getClientIp(request));
+            String effectiveReturnUrl = resolveReturnUrl(returnUrl);
+            String paymentUrl = buildVnPayUrl(maDonHang, soTien, noiDung, getClientIp(request), effectiveReturnUrl);
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("phuongThuc", "VNPAY");
             resp.put("maDonHang", maDonHang);
@@ -210,19 +213,71 @@ public class PublicPaymentController {
         return xuLyKetQuaVnPay(allParams, false);
     }
 
+    @GetMapping(value = "/vnpay/return-page", produces = MediaType.TEXT_HTML_VALUE + ";charset=UTF-8")
+    public ResponseEntity<String> vnPayReturnPage(@RequestParam Map<String, String> allParams) {
+        ResponseEntity<?> result = xuLyKetQuaVnPay(allParams, false);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = result.getBody() instanceof Map ? (Map<String, Object>) result.getBody() : Map.of();
+        boolean success = Boolean.TRUE.equals(body.get("success"));
+        String maDonHang = Objects.toString(body.get("maDonHang"), "");
+        String message = Objects.toString(body.get("message"),
+                success ? "Thanh toán VNPay thành công!" : "Giao dịch VNPay chưa hoàn tất.");
+        long soTien = parseLongSafe(body.get("soTien"));
+
+        String title = success ? "Thanh toán thành công" : "Thanh toán chưa hoàn tất";
+        String color = success ? "#15803d" : "#dc2626";
+        String bg = success ? "#f0fdf4" : "#fef2f2";
+        String icon = success ? "&#10004;" : "&#10006;";
+        String amountRow = soTien > 0
+                ? String.format("<p style='margin:6px 0;color:#334155;'>Số tiền: <strong>%,d đ</strong></p>", soTien)
+                : "";
+        String orderRow = !maDonHang.isBlank()
+                ? String.format("<p style='margin:6px 0;color:#334155;'>Mã đơn hàng: <strong>#%s</strong></p>", maDonHang)
+                : "";
+
+        String html = """
+                <!DOCTYPE html>
+                <html lang="vi">
+                <head>
+                  <meta charset="UTF-8" />
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                  <title>%s - WWWTravel</title>
+                </head>
+                <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px;">
+                  <div style="max-width:420px;width:100%%;background:#fff;border-radius:16px;padding:28px 24px;box-shadow:0 10px 30px rgba(15,23,42,0.08);text-align:center;">
+                    <div style="width:64px;height:64px;border-radius:50%%;background:%s;color:%s;display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 16px;">%s</div>
+                    <h2 style="margin:0 0 10px;color:#0f172a;font-size:22px;">%s</h2>
+                    <p style="margin:0 0 16px;color:#475569;font-size:15px;line-height:1.5;">%s</p>
+                    %s
+                    %s
+                    <p style="margin:20px 0 0;color:#64748b;font-size:13px;">Bạn có thể đóng trang này và quay lại ứng dụng <strong>WWWTravel</strong>.</p>
+                  </div>
+                </body>
+                </html>
+                """.formatted(title, bg, color, icon, title, escapeHtml(message), orderRow, amountRow);
+
+        return ResponseEntity.ok(html);
+    }
+
     private ResponseEntity<?> xuLyKetQuaVnPay(Map<String, String> params, boolean isIpn) {
         String secureHash = params.get("vnp_SecureHash");
-        Map<String, String> fields = new TreeMap<>(params);
-        fields.remove("vnp_SecureHash");
-        fields.remove("vnp_SecureHashType");
+        Map<String, String> fields = new TreeMap<>();
+        for (Map.Entry<String, String> entry : params.entrySet()) {
+            String key = entry.getKey();
+            if (key != null && key.startsWith("vnp_")
+                    && !"vnp_SecureHash".equals(key)
+                    && !"vnp_SecureHashType".equals(key)) {
+                fields.put(key, entry.getValue());
+            }
+        }
 
-        String signData = buildQueryString(fields, false);
-        String calculatedHash = hmacSHA512(vnpHashSecret, signData);
+        String signData = buildHashData(fields);
+        String calculatedHash = hmacSHA512(vnpHashSecret.trim(), signData);
 
         if (secureHash == null || !secureHash.equalsIgnoreCase(calculatedHash)) {
             return ResponseEntity.ok(isIpn
                     ? Map.of("RspCode", "97", "Message", "Invalid Checksum")
-                    : Map.of("success", false, "message", "Sai chữ ký VNPay"));
+                    : Map.of("success", false, "message", "Sai chữ ký xác thực VNPay (Checksum không khớp)."));
         }
 
         String txnRef = fields.get("vnp_TxnRef");
@@ -230,26 +285,57 @@ public class PublicPaymentController {
         String transactionStatus = fields.get("vnp_TransactionStatus");
         long vnpAmount = parseLongSafe(fields.get("vnp_Amount")) / 100;
 
-        Long maDonHang = Long.parseLong(txnRef);
+        Long maDonHang = parseMaDonHangFromTxnRef(txnRef);
+        if (maDonHang == null) {
+            return ResponseEntity.ok(isIpn
+                    ? Map.of("RspCode", "01", "Message", "Order not found")
+                    : Map.of("success", false, "message", "Mã giao dịch VNPay không hợp lệ."));
+        }
+
         ThanhToan thanhToan = thanhToanRepository.findTopByDonHang_MaDonHangOrderByThoiGianDesc(maDonHang).orElse(null);
         DonHang donHang = donHangRepository.findById(maDonHang).orElse(null);
 
         if (thanhToan == null || donHang == null) {
             return ResponseEntity.ok(isIpn
                     ? Map.of("RspCode", "01", "Message", "Order not found")
-                    : Map.of("success", false, "message", "Không tìm thấy đơn hàng"));
+                    : Map.of("success", false, "message", "Không tìm thấy đơn hàng #" + maDonHang));
         }
 
-        if ("00".equals(responseCode) && "00".equals(transactionStatus) && vnpAmount >= thanhToan.getSoTien().longValue()) {
+        if (tuDongHuyDonQuaHanService.huyDonNeuQuaHan(donHang) || donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
+            return ResponseEntity.ok(isIpn
+                    ? Map.of("RspCode", "02", "Message", "Order already cancelled")
+                    : Map.of("success", false, "maDonHang", maDonHang, "soTien", vnpAmount,
+                            "message", "Đơn hàng #" + maDonHang + " đã hết hạn thanh toán hoặc đã bị hủy."));
+        }
+
+        if ("00".equals(responseCode) && ("00".equals(transactionStatus) || transactionStatus == null || transactionStatus.isBlank())) {
+            if (vnpAmount < thanhToan.getSoTien().longValue()) {
+                return ResponseEntity.ok(isIpn
+                        ? Map.of("RspCode", "04", "Message", "Invalid amount")
+                        : Map.of("success", false, "maDonHang", maDonHang, "soTien", vnpAmount,
+                                "message", "Số tiền thanh toán không khớp với giá trị đơn hàng."));
+            }
             danhDauThanhCong(donHang, thanhToan);
+            Map<String, Object> okResp = new LinkedHashMap<>();
+            okResp.put("success", true);
+            okResp.put("maDonHang", maDonHang);
+            okResp.put("soTien", vnpAmount);
+            okResp.put("trangThai", "THANH_CONG");
+            okResp.put("message", "Thanh toán VNPay thành công cho đơn hàng #" + maDonHang);
             return ResponseEntity.ok(isIpn
                     ? Map.of("RspCode", "00", "Message", "Confirm Success")
-                    : Map.of("success", true, "maDonHang", maDonHang, "trangThai", "THANH_CONG"));
+                    : okResp);
         }
 
+        Map<String, Object> failResp = new LinkedHashMap<>();
+        failResp.put("success", false);
+        failResp.put("maDonHang", maDonHang);
+        failResp.put("soTien", vnpAmount);
+        failResp.put("responseCode", responseCode != null ? responseCode : "");
+        failResp.put("message", moTaMaLoiVnPay(responseCode));
         return ResponseEntity.ok(isIpn
                 ? Map.of("RspCode", "00", "Message", "Recorded")
-                : Map.of("success", false, "maDonHang", maDonHang, "responseCode", responseCode));
+                : failResp);
     }
 
     private void danhDauThanhCong(DonHang donHang, ThanhToan thanhToan) {
@@ -264,41 +350,59 @@ public class PublicPaymentController {
         }
     }
 
-    private String buildVnPayUrl(Long maDonHang, long soTien, String orderInfo, String ipAddr) {
+    private String buildVnPayUrl(Long maDonHang, long soTien, String orderInfo, String ipAddr, String returnUrl) {
         Map<String, String> vnpParams = new TreeMap<>();
         vnpParams.put("vnp_Version", "2.1.0");
         vnpParams.put("vnp_Command", "pay");
-        vnpParams.put("vnp_TmnCode", vnpTmnCode);
+        vnpParams.put("vnp_TmnCode", vnpTmnCode.trim());
         vnpParams.put("vnp_Amount", String.valueOf(soTien * 100));
         vnpParams.put("vnp_CurrCode", "VND");
-        vnpParams.put("vnp_TxnRef", String.valueOf(maDonHang));
+        // Them timestamp de cho phep thanh toan lai cung 1 don hang khong bi trung vnp_TxnRef
+        vnpParams.put("vnp_TxnRef", maDonHang + "_" + System.currentTimeMillis());
         vnpParams.put("vnp_OrderInfo", orderInfo);
         vnpParams.put("vnp_OrderType", "other");
         vnpParams.put("vnp_Locale", "vn");
-        vnpParams.put("vnp_ReturnUrl", vnpReturnUrl);
+        vnpParams.put("vnp_ReturnUrl", returnUrl);
         vnpParams.put("vnp_IpAddr", ipAddr);
 
-        Calendar cld = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+        TimeZone vnTz = TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
+        Calendar cld = Calendar.getInstance(vnTz);
         SimpleDateFormat formatter = new SimpleDateFormat("yyyyMMddHHmmss");
-        formatter.setTimeZone(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+        formatter.setTimeZone(vnTz);
         vnpParams.put("vnp_CreateDate", formatter.format(cld.getTime()));
 
         cld.add(Calendar.MINUTE, 15);
         vnpParams.put("vnp_ExpireDate", formatter.format(cld.getTime()));
 
-        String hashData = buildQueryString(vnpParams, false);
-        String vnpSecureHash = hmacSHA512(vnpHashSecret, hashData);
+        // Theo chuan VNPay v2.1.0: ca hashData va queryUrl deu phai URL-encode gia tri bang US_ASCII
+        String hashData = buildHashData(vnpParams);
+        String vnpSecureHash = hmacSHA512(vnpHashSecret.trim(), hashData);
         String queryUrl = buildQueryString(vnpParams, true);
 
-        return vnpPayUrl + "?" + queryUrl + "&vnp_SecureHash=" + vnpSecureHash;
+        return vnpPayUrl.trim() + "?" + queryUrl + "&vnp_SecureHash=" + vnpSecureHash;
+    }
+
+    private String buildHashData(Map<String, String> params) {
+        List<String> keys = new ArrayList<>(params.keySet());
+        Collections.sort(keys);
+        StringBuilder sb = new StringBuilder();
+        for (String key : keys) {
+            String val = params.get(key);
+            if (val != null && !val.isEmpty()) {
+                if (sb.length() > 0) sb.append('&');
+                sb.append(key);
+                sb.append('=');
+                sb.append(URLEncoder.encode(val, StandardCharsets.US_ASCII));
+            }
+        }
+        return sb.toString();
     }
 
     private String buildQueryString(Map<String, String> params, boolean encodeValue) {
         List<String> keys = new ArrayList<>(params.keySet());
         Collections.sort(keys);
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < keys.size(); i++) {
-            String key = keys.get(i);
+        for (String key : keys) {
             String val = params.get(key);
             if (val != null && !val.isEmpty()) {
                 if (sb.length() > 0) sb.append('&');
@@ -308,6 +412,52 @@ public class PublicPaymentController {
             }
         }
         return sb.toString();
+    }
+
+    private String resolveReturnUrl(String customReturnUrl) {
+        if (customReturnUrl != null) {
+            String trimmed = customReturnUrl.trim();
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                return trimmed;
+            }
+        }
+        return vnpReturnUrl.trim();
+    }
+
+    private Long parseMaDonHangFromTxnRef(String txnRef) {
+        if (txnRef == null || txnRef.isBlank()) return null;
+        String prefix = txnRef.split("_")[0].trim();
+        try {
+            return Long.parseLong(prefix);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private String moTaMaLoiVnPay(String code) {
+        if (code == null || code.isBlank()) return "Giao dịch VNPay chưa hoàn tất.";
+        return switch (code) {
+            case "07" -> "Giao dịch bị nghi ngờ gian lận.";
+            case "09" -> "Thẻ/Tài khoản chưa đăng ký dịch vụ InternetBanking.";
+            case "10" -> "Xác thực thông tin thẻ/tài khoản không đúng quá 3 lần.";
+            case "11" -> "Đã hết hạn chờ thanh toán. Vui lòng thử thanh toán lại.";
+            case "12" -> "Thẻ/Tài khoản đang bị khóa.";
+            case "13" -> "Nhập sai mật khẩu xác thực giao dịch (OTP).";
+            case "24" -> "Bạn đã hủy giao dịch thanh toán trên VNPay.";
+            case "51" -> "Tài khoản không đủ số dư để thực hiện giao dịch.";
+            case "65" -> "Tài khoản đã vượt quá hạn mức giao dịch trong ngày.";
+            case "75" -> "Ngân hàng thanh toán đang bảo trì.";
+            case "79" -> "Nhập sai mật khẩu thanh toán quá số lần quy định.";
+            default -> "Giao dịch VNPay thất bại (Mã lỗi: " + code + ").";
+        };
+    }
+
+    private String escapeHtml(String text) {
+        if (text == null) return "";
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 
     private String hmacSHA512(String key, String data) {
@@ -327,11 +477,17 @@ public class PublicPaymentController {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip != null && !ip.isBlank()) {
+            ip = ip.split(",")[0].trim();
+        } else {
+            ip = request.getRemoteAddr();
         }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
+        // VNPay yeu cau dia chi IPv4 hop le; chuyen IPv6 localhost ve 127.0.0.1
+        if (ip == null || ip.isBlank() || ip.contains(":")) {
+            return "127.0.0.1";
+        }
+        return ip;
     }
 
     private long parseLongSafe(Object obj) {
