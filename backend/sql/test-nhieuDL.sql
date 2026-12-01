@@ -3,7 +3,7 @@
 -- Thời điểm dữ liệu: 29/11/2026. Mọi cột tuân theo đặc tả lớp trong tài liệu.
 -- Mật khẩu của mọi tài khoản dùng chung một hash BCrypt (giữ nguyên hash của dữ liệu mẫu cũ).
 -- =====================================================================
-USE bookingtour_final;
+-- USE bookingtour_final;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
