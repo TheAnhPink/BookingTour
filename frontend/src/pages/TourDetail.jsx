@@ -4,6 +4,8 @@ import { ShoppingCart, X } from 'lucide-react';
 import { tourApi } from '../api/tour/tourApi';
 import { reviewApi } from '../api/review/reviewApi';
 import { useThemVaoGio } from '../hooks/useGioHang';
+import { useAuth } from '../context/AuthContext';
+import ConfirmModal from '../components/common/ConfirmModal';
 import '../styles/tourDetail.css';
 
 const formatVND = (n) =>
@@ -53,6 +55,7 @@ export default function TourDetail() {
   const params = useParams();
   const maTour = params.maTour || params.id;
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // State cho Tour
   const [tour, setTour] = useState(null);
@@ -71,6 +74,7 @@ export default function TourDetail() {
   const [slEB, setSlEB] = useState(0);
   const [cartNotice, setCartNotice] = useState(null);
   const [cartModalErr, setCartModalErr] = useState('');
+  const [duongDanChoDangNhap, setDuongDanChoDangNhap] = useState(null);
 
   const openAddCartModal = (lich) => {
     setCartModalLich(lich);
@@ -517,11 +521,14 @@ export default function TourDetail() {
                               type="button"
                               className="tdc-btn-book-sm"
                               disabled={!conCho}
-                              onClick={() =>
-                                navigate(
-                                  `/booking/${maTour}?maLichKH=${l.maLichKH}`
-                                )
-                              }
+                              onClick={() => {
+                                const urlDat = `/booking/${maTour}?maLichKH=${l.maLichKH}`;
+                                if (!user) {
+                                  setDuongDanChoDangNhap(urlDat);
+                                  return;
+                                }
+                                navigate(urlDat);
+                              }}
                             >
                               Đặt ngay
                             </button>
@@ -619,13 +626,16 @@ export default function TourDetail() {
               className="tdc-btn-primary"
               disabled={!firstAvailableDate}
               onClick={() => {
-                if (firstAvailableDate) {
-                  navigate(
-                    `/booking/${maTour}?maLichKH=${firstAvailableDate.maLichKH}`
-                  );
-                } else {
+                if (!firstAvailableDate) {
                   alert('Hiện tại tour này đã hết chỗ!');
+                  return;
                 }
+                const urlDat = `/booking/${maTour}?maLichKH=${firstAvailableDate.maLichKH}`;
+                if (!user) {
+                  setDuongDanChoDangNhap(urlDat);
+                  return;
+                }
+                navigate(urlDat);
               }}
             >
               Đặt Tour Ngay
@@ -710,6 +720,25 @@ export default function TourDetail() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(duongDanChoDangNhap)}
+        variant="warning"
+        title="Yêu cầu đăng nhập"
+        message="Vui lòng đăng nhập để đặt tour. Khi chưa đăng nhập, bạn vẫn có thể thêm tour vào giỏ hàng trước."
+        confirmText="Đăng nhập"
+        cancelText="Để sau"
+        onConfirm={() => {
+          const url = duongDanChoDangNhap;
+          setDuongDanChoDangNhap(null);
+          window.dispatchEvent(
+            new CustomEvent('open-auth-modal', {
+              detail: { tab: 'login', redirectTo: url },
+            })
+          );
+        }}
+        onCancel={() => setDuongDanChoDangNhap(null)}
+      />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import axiosClient from '../api/axiosClient';
 import { formatChoNgoi, formatDate, formatPrice } from '../utils/tourUtils';
 import { useAuth } from '../contexts/AuthContext';
 import { useThemVaoGio } from '../hooks/useGioHang';
+import ConfirmDialog from '../components/admin/ConfirmDialog';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Detail'>;
 
@@ -33,6 +34,7 @@ function DetailScreen({ route, navigation }: Props) {
   const [selectedLKH, setSelectedLKH] = useState<any>(null);
   const [modalError, setModalError] = useState('');
   const [cartNotice, setCartNotice] = useState('');
+  const [hienYeuCauDangNhap, setHienYeuCauDangNhap] = useState(false);
 
   const [slNL, setSlNL] = useState(1);
   const [slTE, setSlTE] = useState(0);
@@ -116,9 +118,14 @@ function DetailScreen({ route, navigation }: Props) {
     }
   };
 
-  // Đặt ngay
+  // Đặt ngay (bắt buộc đăng nhập; chưa đăng nhập chỉ được thêm vào giỏ)
   const xuLyDatNgay = () => {
     setModalError('');
+    if (!user) {
+      dongModal();
+      setHienYeuCauDangNhap(true);
+      return;
+    }
     if (!kiemTraSoLuong()) return;
 
     const thongTinDat = {
@@ -136,12 +143,7 @@ function DetailScreen({ route, navigation }: Props) {
     };
 
     dongModal();
-
-    if (!user) {
-      navigation.navigate('Login');
-    } else {
-      navigation.navigate('Checkout', thongTinDat);
-    }
+    navigation.navigate('Checkout', thongTinDat);
   };
 
   // Đang tải
@@ -284,7 +286,13 @@ function DetailScreen({ route, navigation }: Props) {
 
                   <TouchableOpacity
                     style={styles.nutDatNgay}
-                    onPress={() => moModal(lkh)}
+                    onPress={() => {
+                      if (!user) {
+                        setHienYeuCauDangNhap(true);
+                        return;
+                      }
+                      moModal(lkh);
+                    }}
                     disabled={Number(lkh.soChoConLai) <= 0}
                   >
                     <Text style={[styles.chuNut, { color: '#fff' }]}>
@@ -463,6 +471,20 @@ function DetailScreen({ route, navigation }: Props) {
           </View>
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={hienYeuCauDangNhap}
+        variant="warning"
+        title="Yêu cầu đăng nhập"
+        message="Vui lòng đăng nhập để đặt tour. Khi chưa đăng nhập, bạn vẫn có thể thêm tour vào giỏ hàng trước."
+        confirmText="Đăng nhập"
+        cancelText="Để sau"
+        onConfirm={() => {
+          setHienYeuCauDangNhap(false);
+          navigation.navigate('Login');
+        }}
+        onCancel={() => setHienYeuCauDangNhap(false)}
+      />
     </>
   );
 }

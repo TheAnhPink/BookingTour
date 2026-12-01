@@ -18,6 +18,7 @@ import { getDSLoaiTourAPI } from '../api/loaiTourApi';
 import { useAuth } from '../contexts/AuthContext';
 import { formatDate, formatPrice } from '../utils/tourUtils';
 import { LoaiTour } from '../types/tourTypes';
+import GoiYTimKiemBox from '../components/GoiYTimKiemBox';
 
 const FALLBACK_BANNER =
   'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80';
@@ -28,6 +29,7 @@ const FALLBACK_TOUR_IMG =
 function HomeScreen({ navigation }: any) {
   const { user } = useAuth();
   const [keyword, setKeyword] = useState('');
+  const [moGoiY, setMoGoiY] = useState(false);
 
   // Tải đồng thời toàn bộ dữ liệu thật của trang chủ từ Backend
   const {
@@ -76,6 +78,7 @@ function HomeScreen({ navigation }: any) {
   });
 
   const handleSearch = () => {
+    setMoGoiY(false);
     const trimmed = keyword.trim();
     navigation.navigate('List', { tenTim: trimmed, maLoaiTim: undefined });
   };
@@ -106,7 +109,8 @@ function HomeScreen({ navigation }: any) {
     >
       <View style={styles.maxWrap}>
         {/* Hero Banner + Thanh tìm kiếm thật */}
-        <View style={styles.heroCard}>
+        <View style={{ position: 'relative', zIndex: 50 }}>
+          <View style={styles.heroCard}>
           <Image source={{ uri: bannerUrl }} style={styles.heroImage} resizeMode="cover" />
           <View style={styles.heroOverlay} />
 
@@ -135,12 +139,23 @@ function HomeScreen({ navigation }: any) {
                 placeholder="Tìm tên tour, điểm đến (Đà Nẵng, Phú Quốc...)"
                 placeholderTextColor="#94a3b8"
                 value={keyword}
-                onChangeText={setKeyword}
+                onFocus={() => {
+                  if (keyword.trim()) setMoGoiY(true);
+                }}
+                onChangeText={(text) => {
+                  setKeyword(text);
+                  setMoGoiY(text.trim().length > 0);
+                }}
                 returnKeyType="search"
                 onSubmitEditing={handleSearch}
               />
               {keyword.length > 0 && (
-                <TouchableOpacity onPress={() => setKeyword('')}>
+                <TouchableOpacity
+                  onPress={() => {
+                    setKeyword('');
+                    setMoGoiY(false);
+                  }}
+                >
                   <Ionicons name="close-circle" size={18} color="#94a3b8" />
                 </TouchableOpacity>
               )}
@@ -149,6 +164,22 @@ function HomeScreen({ navigation }: any) {
               </TouchableOpacity>
             </View>
           </View>
+        </View>
+
+        <GoiYTimKiemBox
+          tuKhoa={keyword}
+          dangMo={moGoiY}
+          onDong={() => setMoGoiY(false)}
+          onChonTuKhoa={(tuChon) => {
+            setMoGoiY(false);
+            setKeyword(tuChon);
+            navigation.navigate('List', { tenTim: tuChon, maLoaiTim: undefined });
+          }}
+          onChonTour={(tour) => {
+            setMoGoiY(false);
+            handleOpenTour(tour.maTour);
+          }}
+        />
         </View>
 
         {isLoading ? (

@@ -19,8 +19,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfigurationSource;
 
-import java.security.Security;
-
 @Configuration
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
@@ -74,23 +72,22 @@ public class SecurityConfig {
                         // Các API Auth cần JWT hợp lệ (trả 401 nếu thiếu/hết hạn token)
                         .requestMatchers("/api/auth/me", "/api/auth/doi-mat-khau").authenticated()
 
-                        // Public GET (tour, loại, ks, km, đánh giá, lịch)
+                        // Public GET (tour, loại, ks, km, đánh giá)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/home/**",
                                 "/api/tour/**",
                                 "/api/loai-tour/**",
                                 "/api/khach-san/**",
                                 "/api/khuyen-mai/**",
-                                "/api/danh-gia/**",
-                                "/api/lich-khoi-hanh/**").permitAll()
+                                "/api/danh-gia/**").permitAll()
                         .requestMatchers("/api/gio-hang/**").permitAll()
                         // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        //thanh toan ko can dang nhap
+                        // Thanh toán và chat AI công khai
                         .requestMatchers(
                                 "/api/public/thanh-toan/**",
-                                "/api/public/dat-tour/**",
+                                "/api/public/ai-chat/**",
                                 "/api/webhook/thanh-toan/**").permitAll()
 
                         // Admin

@@ -31,6 +31,7 @@ export default function CartScreen({ navigation }: any) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [selectedMaLichKH, setSelectedMaLichKH] = useState<number | null>(null);
+  const [hienYeuCauDangNhap, setHienYeuCauDangNhap] = useState(false);
 
   // Mặc định chọn tour đầu tiên trong giỏ (hoặc cập nhật lại khi tour đang chọn bị xóa)
   useEffect(() => {
@@ -73,8 +74,7 @@ export default function CartScreen({ navigation }: any) {
       return;
     }
     if (!user) {
-      showError('Vui lòng đăng nhập để tiến hành đặt tour!');
-      navigation.navigate('Login');
+      setHienYeuCauDangNhap(true);
       return;
     }
     navigation.navigate('Checkout', {
@@ -243,6 +243,20 @@ export default function CartScreen({ navigation }: any) {
           setConfirmClear(false);
         }}
         onCancel={() => setConfirmClear(false)}
+      />
+
+      <ConfirmDialog
+        visible={hienYeuCauDangNhap}
+        variant="warning"
+        title="Yêu cầu đăng nhập"
+        message="Vui lòng đăng nhập để đặt tour. Các tour trong giỏ hàng của bạn vẫn sẽ được giữ nguyên."
+        confirmText="Đăng nhập"
+        cancelText="Để sau"
+        onConfirm={() => {
+          setHienYeuCauDangNhap(false);
+          navigation.navigate('Login');
+        }}
+        onCancel={() => setHienYeuCauDangNhap(false)}
       />
     </View>
   );

@@ -2,7 +2,7 @@ import axiosClient from '../axiosClient';
 
 export const bookingApi = {
     datTour(payload) {
-        return axiosClient.post('/public/dat-tour', payload);
+        return axiosClient.post('/dat-tour', payload);
     },
 
     khoiTaoThanhToan(maDonHang, phuongThuc = 'VIETQR') {

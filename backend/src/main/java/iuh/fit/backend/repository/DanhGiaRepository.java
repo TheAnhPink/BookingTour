@@ -20,4 +20,6 @@ public interface DanhGiaRepository extends JpaRepository<DanhGia, Long> {
             "FROM DanhGia d JOIN d.nguoiDung n JOIN d.tour t " +
             "WHERE t.maTour = :maTour ORDER BY d.ngayTao DESC")
     List<DanhGiaDTO> findByTour_MaTour(@Param("maTour") Long maTour);
+
+    boolean existsByDonHang_MaDonHang(Long maDonHang);
 }

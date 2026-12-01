@@ -144,16 +144,19 @@ export default function CheckoutScreen({ route, navigation }: any) {
   const [promos, setPromos] = useState<ActivePromo[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState<number | null>(null);
   const [promoDropdownOpen, setPromoDropdownOpen] = useState(false);
+  const [promoSearch, setPromoSearch] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CHUYEN_KHOAN');
   const [ghiChu, setGhiChu] = useState('');
 
   // Trạng thái submit & thanh toán
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [createdOrder, setCreatedOrder] = useState<any>(null);
   const [paymentInfo, setPaymentInfo] = useState<any>(null);
   const [loadingPayment, setLoadingPayment] = useState(false);
-  const [paymentStatus, setPaymentStatus] = useState<string>('CHO_XU_LY');
+  const [paymentStatus, setPaymentStatus] = useState<string>('DANG_CHO');
+  const [secondsLeft, setSecondsLeft] = useState<number>(900);
   const [simulating, setSimulating] = useState(false);
 
   // Lấy lại thông tin người dùng mới nhất từ backend khi vào màn hình đặt tour
@@ -308,7 +311,17 @@ export default function CheckoutScreen({ route, navigation }: any) {
     });
   };
 
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   const updatePassenger = (index: number, field: keyof PassengerForm, value: string) => {
+    clearFieldError(`p_${index}_${field}`);
     setPassengers((prev) =>
       prev.map((p, idx) => (idx === index ? { ...p, [field]: value } : p))
     );
@@ -346,38 +359,53 @@ export default function CheckoutScreen({ route, navigation }: any) {
     };
   }, [activeItem, promos, selectedPromoId]);
 
-  // Kiểm tra dữ liệu trước khi gửi lên backend
+  // Kiểm tra dữ liệu trước khi gửi lên backend (ghi nhận lỗi chi tiết cho từng ô)
   const validateForm = (): string | null => {
+    const errs: Record<string, string> = {};
     if (!activeItem) return 'Không tìm thấy thông tin tour cần đặt.';
-    if (!contactName.trim() || !contactPhone.trim()) {
-      return 'Vui lòng nhập đầy đủ Họ tên và Số điện thoại của người đặt.';
+
+    const cName = contactName.trim();
+    const cEmail = contactEmail.trim();
+    const cPhone = contactPhone.trim();
+
+    if (cName.length < 2 || !/^[\p{L}\s]+$/u.test(cName)) {
+      errs.contactName = 'Vui lòng nhập họ tên người đặt hợp lệ (ít nhất 2 ký tự chữ).';
     }
-    if (!/^0[0-9]{9}$/.test(contactPhone.trim())) {
-      return 'Số điện thoại người đặt phải gồm 10 chữ số và bắt đầu bằng 0.';
+    if (cEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cEmail)) {
+      errs.contactEmail = 'Email không đúng định dạng.';
     }
+    if (!cPhone) {
+      errs.contactPhone = 'Vui lòng nhập số điện thoại liên hệ.';
+    } else if (!/^0[0-9]{9}$/.test(cPhone)) {
+      errs.contactPhone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.';
+    }
+
     if (passengers.length === 0) {
+      setFieldErrors(errs);
       return 'Đơn hàng phải có ít nhất 1 hành khách.';
     }
 
     for (let i = 0; i < passengers.length; i++) {
       const p = passengers[i];
-      const stt = `Hành khách #${i + 1} (${PASSENGER_LABEL[p.loaiHanhKhach]})`;
       const name = p.hoTen.trim();
       if (name.length < 2 || !/^[\p{L}\s]+$/u.test(name)) {
-        return `${stt}: Họ tên phải có ít nhất 2 ký tự và chỉ chứa chữ cái.`;
+        errs[`p_${i}_hoTen`] = 'Họ tên phải có ít nhất 2 ký tự và chỉ chứa chữ cái.';
       }
       if (!p.ngaySinh || !isPastDate(p.ngaySinh)) {
-        return `${stt}: Vui lòng chọn ngày sinh hợp lệ trong quá khứ.`;
+        errs[`p_${i}_ngaySinh`] = 'Vui lòng chọn ngày sinh hợp lệ trong quá khứ.';
       }
       const cccd = p.cccdHoChieu.trim().toUpperCase();
       if (p.loaiHanhKhach === 'NGUOI_LON' && !cccd) {
-        return `${stt}: Người lớn bắt buộc nhập CCCD (12 số) hoặc Hộ chiếu.`;
-      }
-      if (cccd && !/^([0-9]{12}|[A-Z][0-9]{7,8})$/.test(cccd)) {
-        return `${stt}: CCCD phải gồm 12 chữ số hoặc Hộ chiếu dạng 1 chữ cái + 7-8 số.`;
+        errs[`p_${i}_cccdHoChieu`] = 'Người lớn bắt buộc nhập CCCD (12 số) hoặc Hộ chiếu.';
+      } else if (cccd && !/^([0-9]{12}|[A-Z][0-9]{7,8})$/.test(cccd)) {
+        errs[`p_${i}_cccdHoChieu`] = 'CCCD phải gồm 12 chữ số hoặc Hộ chiếu dạng 1 chữ cái + 7-8 số.';
       }
     }
 
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      return 'Vui lòng kiểm tra và sửa các ô bị báo lỗi bên trên trước khi đặt tour.';
+    }
     return null;
   };
 
@@ -434,7 +462,10 @@ export default function CheckoutScreen({ route, navigation }: any) {
         `/public/thanh-toan/khoi-tao/${order.maDonHang}?phuongThuc=${payType}`
       );
       setPaymentInfo(payRes.data);
-      setPaymentStatus(payRes.data?.trangThai || 'CHO_XU_LY');
+      setPaymentStatus(payRes.data?.trangThai || 'DANG_CHO');
+      if (typeof payRes.data?.conLaiGiay === 'number') {
+        setSecondsLeft(payRes.data.conLaiGiay);
+      }
     } catch (err: any) {
       setErrorMsg(parseAdminError(err, 'Không thể đặt tour. Vui lòng kiểm tra lại thông tin.').message);
     } finally {
@@ -443,9 +474,27 @@ export default function CheckoutScreen({ route, navigation }: any) {
     }
   };
 
-  // Tự động kiểm tra trạng thái thanh toán VietQR mỗi 4 giây
+  // Dong ho dem nguoc 15 phut
   useEffect(() => {
-    if (!createdOrder?.maDonHang || paymentStatus === 'THANH_CONG') return;
+    const isDone =
+      paymentStatus === 'DA_THANH_TOAN' ||
+      paymentStatus === 'THANH_CONG' ||
+      paymentStatus === 'DA_HUY';
+    if (!createdOrder?.maDonHang || isDone || paymentMethod !== 'CHUYEN_KHOAN') return;
+
+    const tick = setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [createdOrder?.maDonHang, paymentStatus, paymentMethod]);
+
+  // Tự động kiểm tra trạng thái thanh toán VietQR mỗi 4 giây (nhận tiền thật từ webhook SePay)
+  useEffect(() => {
+    const isDone =
+      paymentStatus === 'DA_THANH_TOAN' ||
+      paymentStatus === 'THANH_CONG' ||
+      paymentStatus === 'DA_HUY';
+    if (!createdOrder?.maDonHang || isDone) return;
     if (paymentMethod !== 'CHUYEN_KHOAN') return;
 
     const timer = setInterval(async () => {
@@ -453,8 +502,15 @@ export default function CheckoutScreen({ route, navigation }: any) {
         const res = await axiosClient.get(
           `/public/thanh-toan/trang-thai/${createdOrder.maDonHang}`
         );
-        if (res.data?.trangThai === 'THANH_CONG') {
-          setPaymentStatus('THANH_CONG');
+        const st = res.data?.trangThai;
+        const orderSt = res.data?.trangThaiDonHang;
+        if (typeof res.data?.conLaiGiay === 'number') {
+          setSecondsLeft(res.data.conLaiGiay);
+        }
+        if (st === 'DA_THANH_TOAN' || st === 'THANH_CONG') {
+          setPaymentStatus('DA_THANH_TOAN');
+        } else if (st === 'DA_HUY' || orderSt === 'DA_HUY') {
+          setPaymentStatus('DA_HUY');
         }
       } catch {
         // Bỏ qua lỗi mạng tạm thời khi polling
@@ -471,7 +527,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
       await axiosClient.post(
         `/public/thanh-toan/vietqr/gia-lap-thanh-cong/${createdOrder.maDonHang}`
       );
-      setPaymentStatus('THANH_CONG');
+      setPaymentStatus('DA_THANH_TOAN');
     } catch (err) {
       setErrorMsg(parseAdminError(err, 'Không thể giả lập thanh toán.').message);
     } finally {
@@ -516,7 +572,12 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
   // Bước 2: Đã tạo đơn hàng -> hiển thị màn hình Thanh toán
   if (createdOrder) {
-    const isPaid = paymentStatus === 'THANH_CONG';
+    const isPaid = paymentStatus === 'DA_THANH_TOAN' || paymentStatus === 'THANH_CONG';
+    const isExpired = paymentStatus === 'DA_HUY';
+    const mins = Math.floor(Math.max(0, secondsLeft) / 60);
+    const secs = Math.max(0, secondsLeft) % 60;
+    const countdownText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
     return (
       <View style={styles.screen}>
         <View style={styles.header}>
@@ -532,16 +593,21 @@ export default function CheckoutScreen({ route, navigation }: any) {
             <View style={[styles.card, isPaid ? styles.paidCard : undefined]}>
               <View style={styles.statusRow}>
                 <Ionicons
-                  name={isPaid ? 'checkmark-circle' : 'time-outline'}
+                  name={isPaid ? 'checkmark-circle' : isExpired ? 'close-circle' : 'time-outline'}
                   size={28}
-                  color={isPaid ? '#15803d' : '#d97706'}
+                  color={isPaid ? '#15803d' : isExpired ? '#dc2626' : '#d97706'}
                 />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardTitle}>
-                    {isPaid ? 'Thanh toán thành công!' : 'Đặt tour thành công - Chờ thanh toán'}
+                    {isPaid
+                      ? 'Thanh toán thành công!'
+                      : isExpired
+                      ? 'Đơn hàng đã hết hạn thanh toán (15 phút)'
+                      : 'Đặt tour thành công - Chờ thanh toán'}
                   </Text>
                   <Text style={styles.mutedText}>
                     Mã đơn hàng: #{createdOrder.maDonHang}
+                    {!isPaid && !isExpired ? ` · Còn lại: ${countdownText}` : ''}
                   </Text>
                 </View>
               </View>
@@ -566,7 +632,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
               </View>
             </View>
 
-            {!isPaid && (
+            {!isPaid && !isExpired && (
               <View style={styles.card}>
                 {loadingPayment ? (
                   <View style={{ alignItems: 'center', paddingVertical: 24 }}>
@@ -592,12 +658,39 @@ export default function CheckoutScreen({ route, navigation }: any) {
                 ) : paymentInfo?.qrUrl ? (
                   <View style={{ alignItems: 'center', gap: 10 }}>
                     <Text style={styles.cardTitle}>Quét mã VietQR để thanh toán</Text>
+                    <View
+                      style={{
+                        backgroundColor: secondsLeft <= 180 ? '#fef2f2' : '#fef3c7',
+                        paddingHorizontal: 14,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontWeight: '700',
+                          fontSize: 13.5,
+                          color: secondsLeft <= 180 ? '#b91c1c' : '#92400e',
+                        }}
+                      >
+                        Thời gian còn lại: {countdownText}
+                      </Text>
+                    </View>
                     <Image
                       source={{ uri: paymentInfo.qrUrl }}
                       style={styles.qrImage}
                       resizeMode="contain"
                     />
                     <View style={styles.qrInfoBox}>
+                      <Text style={styles.qrInfoText}>
+                        Ngân hàng: <Text style={styles.boldText}>{paymentInfo.bankId || 'BIDV'}</Text>
+                      </Text>
+                      <Text style={styles.qrInfoText}>
+                        Số tài khoản: <Text style={styles.boldText}>{paymentInfo.accountNo || '6513141365'}</Text>
+                      </Text>
+                      <Text style={styles.qrInfoText}>
+                        Chủ tài khoản: <Text style={styles.boldText}>{paymentInfo.accountName || 'LE THE ANH'}</Text>
+                      </Text>
                       <Text style={styles.qrInfoText}>
                         Số tiền: <Text style={styles.boldText}>{formatPrice(paymentInfo.soTien)}</Text>
                       </Text>
@@ -775,33 +868,51 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
             <Text style={styles.label}>Họ và tên *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, fieldErrors.contactName && styles.inputError]}
               value={contactName}
-              onChangeText={setContactName}
+              onChangeText={(v) => {
+                clearFieldError('contactName');
+                setContactName(v);
+              }}
               placeholder="Nhập họ tên người đặt"
               placeholderTextColor="#94a3b8"
             />
+            {fieldErrors.contactName ? (
+              <Text style={styles.fieldErrorText}>{fieldErrors.contactName}</Text>
+            ) : null}
 
             <Text style={styles.label}>Email</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, fieldErrors.contactEmail && styles.inputError]}
               value={contactEmail}
-              onChangeText={setContactEmail}
+              onChangeText={(v) => {
+                clearFieldError('contactEmail');
+                setContactEmail(v);
+              }}
               keyboardType="email-address"
               autoCapitalize="none"
               placeholder="email@example.com"
               placeholderTextColor="#94a3b8"
             />
+            {fieldErrors.contactEmail ? (
+              <Text style={styles.fieldErrorText}>{fieldErrors.contactEmail}</Text>
+            ) : null}
 
             <Text style={styles.label}>Số điện thoại liên hệ *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, fieldErrors.contactPhone && styles.inputError]}
               value={contactPhone}
-              onChangeText={setContactPhone}
+              onChangeText={(v) => {
+                clearFieldError('contactPhone');
+                setContactPhone(v);
+              }}
               keyboardType="phone-pad"
               placeholder="09xxxxxxxx"
               placeholderTextColor="#94a3b8"
             />
+            {fieldErrors.contactPhone ? (
+              <Text style={styles.fieldErrorText}>{fieldErrors.contactPhone}</Text>
+            ) : null}
           </View>
 
           {/* Phần 2: Danh sách hành khách */}
@@ -846,12 +957,15 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
                     <Text style={styles.label}>Họ và tên *</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, fieldErrors[`p_${index}_hoTen`] && styles.inputError]}
                       value={p.hoTen}
                       onChangeText={(val) => updatePassenger(index, 'hoTen', val)}
                       placeholder="Nhập họ tên theo CCCD / giấy khai sinh"
                       placeholderTextColor="#94a3b8"
                     />
+                    {fieldErrors[`p_${index}_hoTen`] ? (
+                      <Text style={styles.fieldErrorText}>{fieldErrors[`p_${index}_hoTen`]}</Text>
+                    ) : null}
 
                     <Text style={styles.label}>Giới tính *</Text>
                     <View style={styles.chipRow}>
@@ -876,15 +990,19 @@ export default function CheckoutScreen({ route, navigation }: any) {
                       value={p.ngaySinh}
                       onChange={(val) => updatePassenger(index, 'ngaySinh', val)}
                       placeholder="Chọn ngày sinh"
+                      hasError={Boolean(fieldErrors[`p_${index}_ngaySinh`])}
                       minYear={1920}
                       maxYear={new Date().getFullYear()}
                     />
+                    {fieldErrors[`p_${index}_ngaySinh`] ? (
+                      <Text style={styles.fieldErrorText}>{fieldErrors[`p_${index}_ngaySinh`]}</Text>
+                    ) : null}
 
                     <Text style={styles.label}>
                       CCCD / Hộ chiếu {isAdult ? '*' : '(không bắt buộc)'}
                     </Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, fieldErrors[`p_${index}_cccdHoChieu`] && styles.inputError]}
                       value={p.cccdHoChieu}
                       onChangeText={(val) => updatePassenger(index, 'cccdHoChieu', val)}
                       autoCapitalize="characters"
@@ -893,17 +1011,29 @@ export default function CheckoutScreen({ route, navigation }: any) {
                       }
                       placeholderTextColor="#94a3b8"
                     />
+                    {fieldErrors[`p_${index}_cccdHoChieu`] ? (
+                      <Text style={styles.fieldErrorText}>{fieldErrors[`p_${index}_cccdHoChieu`]}</Text>
+                    ) : null}
                   </View>
                 );
               })}
             </View>
           </View>
 
-          {/* Phần 3: Mã khuyến mãi (select xổ xuống theo điều kiện hợp lệ) */}
+          {/* Phần 3: Mã khuyến mãi (tìm theo mã/tên hoặc chọn từ select xổ xuống) */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>3. Khuyến mãi áp dụng (tùy chọn)</Text>
             {(() => {
               const selectedPromo = promos.find((p) => p.maKhuyenMai === selectedPromoId) || null;
+              const q = promoSearch.trim().toLowerCase();
+              const filteredPromos = !q
+                ? promos
+                : promos.filter(
+                    (km) =>
+                      String(km.maKhuyenMai) === q ||
+                      String(km.maKhuyenMai).includes(q) ||
+                      (km.tenChuongTrinh || '').toLowerCase().includes(q)
+                  );
               const formatPromoBadge = (promo: ActivePromo) => {
                 const isPercent =
                   promo.loaiGiamGia === 'PHAN_TRAM' ||
@@ -915,6 +1045,53 @@ export default function CheckoutScreen({ route, navigation }: any) {
 
               return (
                 <>
+                  <View style={{ marginBottom: 8 }}>
+                    <Text style={styles.label}>Nhập mã hoặc tìm theo tên khuyến mãi</Text>
+                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        value={promoSearch}
+                        onChangeText={(text) => {
+                          setPromoSearch(text);
+                          const trimmed = text.trim();
+                          if (trimmed) {
+                            const exact = promos.find((km) => String(km.maKhuyenMai) === trimmed);
+                            if (exact) {
+                              setSelectedPromoId(exact.maKhuyenMai);
+                            }
+                            if (promos.length > 0) setPromoDropdownOpen(true);
+                          }
+                        }}
+                        placeholder="Nhập mã (VD: 1) hoặc tên ưu đãi..."
+                        placeholderTextColor="#94a3b8"
+                      />
+                      <TouchableOpacity
+                        style={styles.applyPromoBtn}
+                        onPress={() => {
+                          const trimmed = promoSearch.trim();
+                          if (!trimmed) {
+                            setSelectedPromoId(null);
+                            return;
+                          }
+                          const match = promos.find(
+                            (km) =>
+                              String(km.maKhuyenMai) === trimmed ||
+                              (km.tenChuongTrinh || '').toLowerCase() === trimmed.toLowerCase()
+                          );
+                          if (match) {
+                            setSelectedPromoId(match.maKhuyenMai);
+                            setPromoDropdownOpen(false);
+                            setErrorMsg('');
+                          } else {
+                            setErrorMsg(`Không tìm thấy mã khuyến mãi "${trimmed}" đang có hiệu lực.`);
+                          }
+                        }}
+                      >
+                        <Text style={styles.applyPromoBtnText}>Áp dụng</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
                   <TouchableOpacity
                     activeOpacity={0.85}
                     disabled={promos.length === 0}
@@ -940,7 +1117,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
                       {promos.length === 0
                         ? 'Hiện chưa có chương trình khuyến mãi đủ điều kiện'
                         : selectedPromo
-                        ? `${selectedPromo.tenChuongTrinh} (${formatPromoBadge(selectedPromo)})`
+                        ? `#${selectedPromo.maKhuyenMai} · ${selectedPromo.tenChuongTrinh} (${formatPromoBadge(selectedPromo)})`
                         : '-- Chọn mã khuyến mãi (không áp dụng) --'}
                     </Text>
                     <Ionicons
@@ -970,54 +1147,62 @@ export default function CheckoutScreen({ route, navigation }: any) {
                         )}
                       </TouchableOpacity>
 
-                      {promos.map((promo) => {
-                        const isSelected = selectedPromoId === promo.maKhuyenMai;
-                        const isPercent =
-                          promo.loaiGiamGia === 'PHAN_TRAM' ||
-                          String(promo.loaiGiamGia).toLowerCase().includes('phần trăm');
-                        return (
-                          <TouchableOpacity
-                            key={promo.maKhuyenMai}
-                            style={[
-                              styles.dropdownItem,
-                              isSelected && styles.dropdownItemActive,
-                            ]}
-                            onPress={() => {
-                              setSelectedPromoId(promo.maKhuyenMai);
-                              setPromoDropdownOpen(false);
-                            }}
-                          >
-                            <View style={{ flex: 1, gap: 2 }}>
-                              <View style={styles.dropdownItemHeader}>
-                                <Text style={styles.dropdownItemTitle} numberOfLines={1}>
-                                  {promo.tenChuongTrinh}
-                                </Text>
-                                <View style={styles.promoBadgePill}>
-                                  <Text style={styles.promoBadgeText}>
-                                    {formatPromoBadge(promo)}
+                      {filteredPromos.length === 0 ? (
+                        <View style={styles.dropdownItem}>
+                          <Text style={styles.dropdownItemSub}>
+                            Không tìm thấy khuyến mãi khớp "{promoSearch}".
+                          </Text>
+                        </View>
+                      ) : (
+                        filteredPromos.map((promo) => {
+                          const isSelected = selectedPromoId === promo.maKhuyenMai;
+                          const isPercent =
+                            promo.loaiGiamGia === 'PHAN_TRAM' ||
+                            String(promo.loaiGiamGia).toLowerCase().includes('phần trăm');
+                          return (
+                            <TouchableOpacity
+                              key={promo.maKhuyenMai}
+                              style={[
+                                styles.dropdownItem,
+                                isSelected && styles.dropdownItemActive,
+                              ]}
+                              onPress={() => {
+                                setSelectedPromoId(promo.maKhuyenMai);
+                                setPromoDropdownOpen(false);
+                              }}
+                            >
+                              <View style={{ flex: 1, gap: 2 }}>
+                                <View style={styles.dropdownItemHeader}>
+                                  <Text style={styles.dropdownItemTitle} numberOfLines={1}>
+                                    #{promo.maKhuyenMai} · {promo.tenChuongTrinh}
                                   </Text>
+                                  <View style={styles.promoBadgePill}>
+                                    <Text style={styles.promoBadgeText}>
+                                      {formatPromoBadge(promo)}
+                                    </Text>
+                                  </View>
                                 </View>
-                              </View>
-                              <Text style={styles.dropdownItemSub}>
-                                {isPercent && promo.giamToiDa
-                                  ? `Tối đa ${formatPrice(promo.giamToiDa)} · `
-                                  : ''}
-                                {promo.ngayKetThuc
-                                  ? `HSD: ${formatDate(promo.ngayKetThuc)}`
-                                  : 'Đang áp dụng'}
-                              </Text>
-                              {promo.moTa ? (
-                                <Text style={styles.dropdownItemSub} numberOfLines={2}>
-                                  {promo.moTa}
+                                <Text style={styles.dropdownItemSub}>
+                                  {isPercent && promo.giamToiDa
+                                    ? `Tối đa ${formatPrice(promo.giamToiDa)} · `
+                                    : ''}
+                                  {promo.ngayKetThuc
+                                    ? `HSD: ${formatDate(promo.ngayKetThuc)}`
+                                    : 'Đang áp dụng'}
                                 </Text>
-                              ) : null}
-                            </View>
-                            {isSelected && (
-                              <Ionicons name="checkmark" size={18} color="#0f172a" />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })}
+                                {promo.moTa ? (
+                                  <Text style={styles.dropdownItemSub} numberOfLines={2}>
+                                    {promo.moTa}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              {isSelected && (
+                                <Ionicons name="checkmark" size={18} color="#0f172a" />
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })
+                      )}
                     </View>
                   )}
 
@@ -1081,6 +1266,7 @@ export default function CheckoutScreen({ route, navigation }: any) {
               style={[styles.input, { height: 76, textAlignVertical: 'top' }]}
               value={ghiChu}
               onChangeText={setGhiChu}
+              maxLength={350}
               multiline
               placeholder="Ví dụ: ăn chay, yêu cầu phòng gần nhau, đón tại sân bay..."
               placeholderTextColor="#94a3b8"
@@ -1255,6 +1441,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0f172a',
   },
+  inputError: {
+    borderColor: '#dc2626',
+    backgroundColor: '#fef2f2',
+  },
+  fieldErrorText: {
+    color: '#dc2626',
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 4,
+  },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1311,6 +1507,19 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 6,
+  },
+  applyPromoBtn: {
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  applyPromoBtnText: {
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   dropdownTrigger: {
     flexDirection: 'row',

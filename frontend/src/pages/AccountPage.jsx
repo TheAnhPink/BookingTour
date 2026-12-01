@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authApi, parseAuthError } from '../api/auth/authApi';
+import LichSuDonHangPanel from '../components/account/LichSuDonHangPanel';
 
 const formatDateDisplay = (val) => {
     if (!val) return 'Chưa cập nhật';
@@ -37,6 +38,7 @@ export default function AccountPage() {
     const { user, isAdmin, loadingSession, logout, updateUserLocal } = useAuth();
 
     const [banner, setBanner] = useState(null); // { type: 'success' | 'error', text }
+    const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'orders'
 
     // Modal chỉnh sửa hồ sơ
     const [editOpen, setEditOpen] = useState(false);
@@ -307,26 +309,52 @@ export default function AccountPage() {
                 </div>
             </div>
 
-            {/* Chi tiết thông tin cá nhân */}
-            <div
-                style={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 16,
-                    padding: 24,
-                    marginBottom: 18,
-                }}
-            >
-                <h2 style={{ margin: '0 0 16px', fontSize: 17, color: '#0f172a' }}>Thông tin cá nhân</h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-                    <InfoTile icon={<User size={16} />} label="Họ và tên" value={user.hoTen || 'Chưa cập nhật'} />
-                    <InfoTile icon={<Mail size={16} />} label="Email" value={user.email || 'Chưa cập nhật'} />
-                    <InfoTile icon={<Phone size={16} />} label="Số điện thoại" value={user.soDienThoai || 'Chưa cập nhật'} />
-                    <InfoTile icon={<Calendar size={16} />} label="Ngày sinh" value={formatDateDisplay(user.ngaySinh)} />
-                    <InfoTile icon={<CreditCard size={16} />} label="CCCD / Hộ chiếu" value={user.cccdHoChieu || 'Chưa cập nhật'} />
-                    <InfoTile icon={<MapPin size={16} />} label="Địa chỉ" value={user.diaChi || 'Chưa cập nhật'} />
-                </div>
+            {/* Tab chuyen doi Ho so / Lich su don hang */}
+            <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('profile')}
+                    style={activeTab === 'profile' ? btnPrimaryStyle : btnSecondaryStyle}
+                >
+                    <User size={16} />
+                    <span>Thông tin cá nhân</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    style={activeTab === 'orders' ? btnPrimaryStyle : btnSecondaryStyle}
+                >
+                    <ShoppingCart size={16} />
+                    <span>Lịch sử đơn hàng</span>
+                </button>
             </div>
+
+            {activeTab === 'orders' ? (
+                <div style={{ marginBottom: 18 }}>
+                    <LichSuDonHangPanel />
+                </div>
+            ) : (
+                /* Chi tiết thông tin cá nhân */
+                <div
+                    style={{
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: 16,
+                        padding: 24,
+                        marginBottom: 18,
+                    }}
+                >
+                    <h2 style={{ margin: '0 0 16px', fontSize: 17, color: '#0f172a' }}>Thông tin cá nhân</h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                        <InfoTile icon={<User size={16} />} label="Họ và tên" value={user.hoTen || 'Chưa cập nhật'} />
+                        <InfoTile icon={<Mail size={16} />} label="Email" value={user.email || 'Chưa cập nhật'} />
+                        <InfoTile icon={<Phone size={16} />} label="Số điện thoại" value={user.soDienThoai || 'Chưa cập nhật'} />
+                        <InfoTile icon={<Calendar size={16} />} label="Ngày sinh" value={formatDateDisplay(user.ngaySinh)} />
+                        <InfoTile icon={<CreditCard size={16} />} label="CCCD / Hộ chiếu" value={user.cccdHoChieu || 'Chưa cập nhật'} />
+                        <InfoTile icon={<MapPin size={16} />} label="Địa chỉ" value={user.diaChi || 'Chưa cập nhật'} />
+                    </div>
+                </div>
+            )}
 
             {/* Lối tắt nhanh */}
             <div

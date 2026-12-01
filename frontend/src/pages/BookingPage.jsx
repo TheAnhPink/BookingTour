@@ -62,6 +62,28 @@ function resizeByType(list, count, type, leadOverrides = null) {
     });
 }
 
+function isPastDate(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '').trim())) return false;
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
+        today.getDate()
+    ).padStart(2, '0')}`;
+    return dateStr < todayStr;
+}
+
+const fieldErrorStyle = {
+    color: '#dc2626',
+    fontSize: 12.5,
+    fontWeight: 500,
+    marginTop: 4,
+    display: 'block'
+};
+
+const invalidInputStyle = {
+    borderColor: '#dc2626',
+    backgroundColor: '#fef2f2'
+};
+
 function formatPromoDiscountLabel(promo) {
     const isPercent =
         promo.loaiGiamGia === 'PHAN_TRAM' ||
@@ -92,16 +114,20 @@ export default function BookingPage() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const [formError, setFormError] = useState('');
+    const [fieldErrors, setFieldErrors] = useState({});
     const [activeStep, setActiveStep] = useState(1);
 
     const [bookingData, setBookingData] = useState(() => {
         const { lastName, firstName } = splitFullName(user?.hoTen || '');
+        const initAdults = Math.max(1, parseInt(searchParams.get('adults') || '1', 10) || 1);
+        const initChildren = Math.max(0, parseInt(searchParams.get('children') || '0', 10) || 0);
+        const initBabies = Math.max(0, parseInt(searchParams.get('babies') || '0', 10) || 0);
         return {
             rooms: 1,
             roomType: 'DOUBLE_TWIN',
-            adults: 1,
-            children: 0,
-            babies: 0,
+            adults: initAdults,
+            children: initChildren,
+            babies: initBabies,
             firstName,
             lastName,
             email: user?.email || '',
@@ -302,9 +328,22 @@ export default function BookingPage() {
 
     const finalAmount = Math.max(0, subtotalAmount - discountAmount);
 
+    const clearFieldError = (key) => {
+        setFieldErrors(prev => {
+            if (!prev[key]) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+    };
+
     const handleFieldChange = (e) => {
         const { name, value, type, checked } = e.target;
         setFormError('');
+        clearFieldError(name);
+        if (['adults', 'children', 'babies'].includes(name)) {
+            clearFieldError('seats');
+        }
 
         if (type === 'checkbox') {
             setBookingData(prev => ({ ...prev, [name]: checked }));
@@ -344,30 +383,127 @@ export default function BookingPage() {
 
     const handlePassengerChange = (index, field, value) => {
         setFormError('');
+        clearFieldError(`p_${index}_${field}`);
         setPassengers(prev =>
             prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
         );
     };
 
+    const validateStep1 = () => {
+        const errs = {};
+        if (bookingData.adults < 1) {
+            errs.adults = 'Cần ít nhất 1 người lớn.';
+        }
+        if (maxSeats <= 0) {
+            errs.seats = 'Lịch khởi hành này đã hết chỗ.';
+        } else if (totalGuests > maxSeats) {
+            errs.seats = `Tổng số hành khách (${totalGuests}) vượt quá số chỗ trống (${maxSeats} chỗ).`;
+        }
+
+        if (Object.keys(errs).length > 0) {
+            setFieldErrors(prev => ({ ...prev, ...errs }));
+            setFormError(errs.seats || errs.adults || 'Vui lòng kiểm tra lại số lượng hành khách.');
+            return false;
+        }
+        setFormError('');
+        return true;
+    };
+
+    const validateStep2 = () => {
+        const errs = {};
+        const last = bookingData.lastName.trim();
+        const first = bookingData.firstName.trim();
+        const email = bookingData.email.trim();
+        const phone = bookingData.phone.trim();
+
+        if (!last) {
+            errs.lastName = 'Vui lòng nhập họ của người đặt.';
+        } else if (!/^[\p{L}\s]+$/u.test(last)) {
+            errs.lastName = 'Họ chỉ được chứa chữ cái và khoảng trắng.';
+        }
+
+        if (!first) {
+            errs.firstName = 'Vui lòng nhập tên của người đặt.';
+        } else if (!/^[\p{L}\s]+$/u.test(first)) {
+            errs.firstName = 'Tên chỉ được chứa chữ cái và khoảng trắng.';
+        }
+
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errs.email = 'Email không đúng định dạng.';
+        }
+
+        if (!phone) {
+            errs.phone = 'Vui lòng nhập số điện thoại liên hệ.';
+        } else if (!/^0[0-9]{9}$/.test(phone)) {
+            errs.phone = 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.';
+        }
+
+        passengers.forEach((p, idx) => {
+            const name = (p.hoTen || '').trim();
+            if (name.length < 2 || !/^[\p{L}\s]+$/u.test(name)) {
+                errs[`p_${idx}_hoTen`] = 'Họ tên phải có ít nhất 2 ký tự và chỉ chứa chữ cái.';
+            }
+
+            if (!p.ngaySinh || !isPastDate(p.ngaySinh)) {
+                errs[`p_${idx}_ngaySinh`] = 'Vui lòng chọn ngày sinh hợp lệ trong quá khứ.';
+            }
+
+            const cccd = (p.cccdHoChieu || '').trim().toUpperCase();
+            if (p.loaiHanhKhach === 'NGUOI_LON' && !cccd) {
+                errs[`p_${idx}_cccdHoChieu`] = 'Người lớn bắt buộc nhập CCCD (12 số) hoặc Hộ chiếu.';
+            } else if (cccd && !/^([0-9]{12}|[A-Z][0-9]{7,8})$/.test(cccd)) {
+                errs[`p_${idx}_cccdHoChieu`] = 'CCCD phải gồm 12 chữ số hoặc Hộ chiếu dạng 1 chữ cái + 7-8 số.';
+            }
+        });
+
+        if (Object.keys(errs).length > 0) {
+            setFieldErrors(errs);
+            setFormError('Vui lòng kiểm tra và sửa các ô bị báo lỗi bên dưới trước khi tiếp tục.');
+            return false;
+        }
+
+        setFieldErrors({});
+        setFormError('');
+        return true;
+    };
+
+    const handleNextStep = () => {
+        if (activeStep === 1) {
+            if (!validateStep1()) return;
+            setActiveStep(2);
+            return;
+        }
+        if (activeStep === 2) {
+            if (!validateStep2()) return;
+            setActiveStep(3);
+        }
+    };
+
+    const handleGoToStep = (targetStep) => {
+        // Quay lại bước trước luôn được phép
+        if (targetStep <= activeStep) {
+            setFormError('');
+            setActiveStep(targetStep);
+            return;
+        }
+        // Không cho nhảy sang bước tiếp theo nếu bước hiện tại còn lỗi
+        if (activeStep === 1 && !validateStep1()) return;
+        if (targetStep >= 3 && !validateStep2()) {
+            setActiveStep(2);
+            return;
+        }
+        setActiveStep(targetStep);
+    };
+
     const validateBooking = () => {
-        if (maxSeats <= 0 || totalGuests > maxSeats) {
-            setFormError('Tổng số hành khách vượt quá số chỗ trống của lịch khởi hành.');
+        if (!validateStep1()) {
             setActiveStep(1);
             return false;
         }
-
-        if (!bookingData.lastName.trim() || !bookingData.firstName.trim() || !bookingData.phone.trim()) {
-            setFormError('Vui lòng nhập đầy đủ Họ, Tên và Số điện thoại của người đặt chính.');
+        if (!validateStep2()) {
             setActiveStep(2);
             return false;
         }
-
-        if (passengers.some(p => !p.hoTen.trim() || !p.ngaySinh)) {
-            setFormError('Vui lòng kiểm tra Họ tên và Ngày sinh của tất cả hành khách.');
-            setActiveStep(2);
-            return false;
-        }
-
         return true;
     };
 
@@ -422,6 +558,35 @@ export default function BookingPage() {
         }
     };
 
+    if (!user) {
+        return (
+            <div className="booking-state">
+                <h2 style={{ marginBottom: 8, color: '#0f172a' }}>Vui lòng đăng nhập để đặt tour</h2>
+                <p style={{ color: '#64748b', marginBottom: 16 }}>
+                    Khi chưa đăng nhập, bạn chỉ có thể xem thông tin và thêm tour vào giỏ hàng. Hãy đăng nhập để tiến hành đặt tour nhé!
+                </p>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() =>
+                            window.dispatchEvent(
+                                new CustomEvent('open-auth-modal', {
+                                    detail: { tab: 'login' },
+                                })
+                            )
+                        }
+                    >
+                        Đăng nhập ngay
+                    </button>
+                    <Link to={maTour ? `/tour/${maTour}` : '/'} className="btn btn-outline">
+                        Quay lại trang tour
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
     if (loading) {
         return <div className="booking-state">Đang tải thông tin tour và lịch khởi hành...</div>;
     }
@@ -461,7 +626,7 @@ export default function BookingPage() {
                                 type="button"
                                 key={step.id}
                                 className={`step-tab ${activeStep === step.id ? 'active' : ''} ${activeStep > step.id ? 'completed' : ''}`}
-                                onClick={() => setActiveStep(step.id)}
+                                onClick={() => handleGoToStep(step.id)}
                             >
                                 <span className="step-index">{step.id}</span>
                                 <span className="step-label">{step.label}</span>
@@ -563,6 +728,11 @@ export default function BookingPage() {
                                         </span>
                                     </div>
                                 </div>
+                                {(fieldErrors.adults || fieldErrors.seats) && (
+                                    <span style={fieldErrorStyle}>
+                                        {fieldErrors.seats || fieldErrors.adults}
+                                    </span>
+                                )}
                             </section>
                         )}
 
@@ -583,7 +753,9 @@ export default function BookingPage() {
                                             placeholder="Nguyễn"
                                             value={bookingData.lastName}
                                             onChange={handleFieldChange}
+                                            style={fieldErrors.lastName ? invalidInputStyle : undefined}
                                         />
+                                        {fieldErrors.lastName && <span style={fieldErrorStyle}>{fieldErrors.lastName}</span>}
                                     </div>
                                     <div className="form-group">
                                         <label htmlFor="firstName">Tên *</label>
@@ -594,7 +766,9 @@ export default function BookingPage() {
                                             placeholder="Minh Anh"
                                             value={bookingData.firstName}
                                             onChange={handleFieldChange}
+                                            style={fieldErrors.firstName ? invalidInputStyle : undefined}
                                         />
+                                        {fieldErrors.firstName && <span style={fieldErrorStyle}>{fieldErrors.firstName}</span>}
                                     </div>
                                 </div>
 
@@ -608,7 +782,9 @@ export default function BookingPage() {
                                             placeholder="minhanh@example.com"
                                             value={bookingData.email}
                                             onChange={handleFieldChange}
+                                            style={fieldErrors.email ? invalidInputStyle : undefined}
                                         />
+                                        {fieldErrors.email && <span style={fieldErrorStyle}>{fieldErrors.email}</span>}
                                     </div>
                                     <div className="form-group">
                                         <label htmlFor="phone">Số điện thoại *</label>
@@ -619,7 +795,9 @@ export default function BookingPage() {
                                             placeholder="0901234567"
                                             value={bookingData.phone}
                                             onChange={handleFieldChange}
+                                            style={fieldErrors.phone ? invalidInputStyle : undefined}
                                         />
+                                        {fieldErrors.phone && <span style={fieldErrorStyle}>{fieldErrors.phone}</span>}
                                     </div>
                                 </div>
 
@@ -664,7 +842,11 @@ export default function BookingPage() {
                                                         placeholder="Nhập họ tên hành khách"
                                                         value={passenger.hoTen}
                                                         onChange={(e) => handlePassengerChange(idx, 'hoTen', e.target.value)}
+                                                        style={fieldErrors[`p_${idx}_hoTen`] ? invalidInputStyle : undefined}
                                                     />
+                                                    {fieldErrors[`p_${idx}_hoTen`] && (
+                                                        <span style={fieldErrorStyle}>{fieldErrors[`p_${idx}_hoTen`]}</span>
+                                                    )}
                                                 </div>
                                                 <div className="form-group">
                                                     <label>Ngày sinh *</label>
@@ -672,7 +854,11 @@ export default function BookingPage() {
                                                         type="date"
                                                         value={passenger.ngaySinh}
                                                         onChange={(e) => handlePassengerChange(idx, 'ngaySinh', e.target.value)}
+                                                        style={fieldErrors[`p_${idx}_ngaySinh`] ? invalidInputStyle : undefined}
                                                     />
+                                                    {fieldErrors[`p_${idx}_ngaySinh`] && (
+                                                        <span style={fieldErrorStyle}>{fieldErrors[`p_${idx}_ngaySinh`]}</span>
+                                                    )}
                                                 </div>
                                             </div>
 
@@ -689,13 +875,23 @@ export default function BookingPage() {
                                                     </select>
                                                 </div>
                                                 <div className="form-group">
-                                                    <label>CCCD / Hộ chiếu</label>
+                                                    <label>
+                                                        CCCD / Hộ chiếu {passenger.loaiHanhKhach === 'NGUOI_LON' ? '*' : '(không bắt buộc)'}
+                                                    </label>
                                                     <input
                                                         type="text"
-                                                        placeholder="Số CCCD hoặc Hộ chiếu"
+                                                        placeholder={
+                                                            passenger.loaiHanhKhach === 'NGUOI_LON'
+                                                                ? '12 chữ số CCCD hoặc số Hộ chiếu'
+                                                                : 'Để trống nếu chưa có'
+                                                        }
                                                         value={passenger.cccdHoChieu}
                                                         onChange={(e) => handlePassengerChange(idx, 'cccdHoChieu', e.target.value)}
+                                                        style={fieldErrors[`p_${idx}_cccdHoChieu`] ? invalidInputStyle : undefined}
                                                     />
+                                                    {fieldErrors[`p_${idx}_cccdHoChieu`] && (
+                                                        <span style={fieldErrorStyle}>{fieldErrors[`p_${idx}_cccdHoChieu`]}</span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -850,7 +1046,7 @@ export default function BookingPage() {
                                 <button
                                     type="button"
                                     className="btn btn-primary"
-                                    onClick={() => setActiveStep(prev => prev + 1)}
+                                    onClick={handleNextStep}
                                 >
                                     Tiếp tục →
                                 </button>

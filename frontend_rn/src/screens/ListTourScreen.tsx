@@ -17,6 +17,7 @@ import TourItem from '../components/TourItem';
 import DatePickerField from '../components/common/DatePickerField';
 import { LoaiTour } from '../types/tourTypes';
 import { getDSLoaiTourAPI } from '../api/loaiTourApi';
+import GoiYTimKiemBox from '../components/GoiYTimKiemBox';
 
 function ListTourScreen({ route, navigation }: any) {
   const [trang, setTrang] = useState(0);
@@ -27,14 +28,25 @@ function ListTourScreen({ route, navigation }: any) {
   const [ngayKT, setNgayKT] = useState('');
   const [maLoaiTour, setMaLoaiTour] = useState<number | null>(null);
   const [showFilter, setShowFilter] = useState(false);
+  const [moGoiY, setMoGoiY] = useState(false);
+  const [promoBanner, setPromoBanner] = useState<{ maKhuyenMai: number; tenKM?: string } | null>(
+    null
+  );
 
   const [thamSo, setThamSo] = useState<any>({ trang: 0, size: 10 });
   const isFirstRender = useRef(true);
 
-  // Nhận bộ lọc khi điều hướng từ Trang chủ (tìm kiếm hoặc chọn loại tour)
+  // Nhận bộ lọc khi điều hướng từ Trang chủ hoặc Trang Khuyến mãi
   useEffect(() => {
     const incomingTen = route?.params?.tenTim;
     const incomingLoai = route?.params?.maLoaiTim;
+    const incomingPromo = route?.params?.maKhuyenMai;
+    const incomingTenKM = route?.params?.tenKM;
+
+    if (incomingPromo != null) {
+      setPromoBanner({ maKhuyenMai: Number(incomingPromo), tenKM: incomingTenKM });
+    }
+
     if (incomingTen === undefined && incomingLoai === undefined) return;
 
     const nextTen = typeof incomingTen === 'string' ? incomingTen : '';
@@ -48,7 +60,7 @@ function ListTourScreen({ route, navigation }: any) {
       tenTim: nextTen.trim() || undefined,
       maLoaiTim: nextLoai ?? undefined,
     });
-  }, [route?.params?.tenTim, route?.params?.maLoaiTim]);
+  }, [route?.params?.tenTim, route?.params?.maLoaiTim, route?.params?.maKhuyenMai, route?.params?.tenKM]);
 
   const { data: duLieu, isLoading: dangTaiTour } = useQuery({
     queryKey: ['tour', thamSo],
@@ -92,20 +104,21 @@ function ListTourScreen({ route, navigation }: any) {
     setThamSo({ trang: 0, size: 10 });
   };
 
-  // Tự động lọc lại sau khi người dùng ngừng gõ 450ms (giữ nguyên loại tour đang chọn)
+  // Chi tu dong tim kiem sau khi nguoi dung ngung go 5 giay (hoac khi nhan Enter / chon tu goi y)
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
     const timer = setTimeout(() => {
+      setMoGoiY(false);
       setTrang(0);
       setThamSo((prev: any) => ({
         ...prev,
         trang: 0,
         tenTim: tuTim.trim() || undefined,
       }));
-    }, 450);
+    }, 5000);
 
     return () => clearTimeout(timer);
   }, [tuTim]);
@@ -142,20 +155,35 @@ function ListTourScreen({ route, navigation }: any) {
     <View style={styles.container}>
       <View style={styles.maxWrap}>
         {/* Thanh tìm kiếm */}
-        <View style={styles.searchRow}>
+        <View style={{ position: 'relative', zIndex: 50 }}>
+          <View style={styles.searchRow}>
           <View style={styles.searchBar}>
             <Ionicons name="search-outline" size={18} color="#64748b" style={{ marginRight: 6 }} />
             <TextInput
               placeholder="Tìm tên tour, điểm đến..."
               placeholderTextColor="#94a3b8"
               value={tuTim}
-              onChangeText={setTuTim}
+              onFocus={() => {
+                if (tuTim.trim()) setMoGoiY(true);
+              }}
+              onChangeText={(text) => {
+                setTuTim(text);
+                setMoGoiY(text.trim().length > 0);
+              }}
               style={styles.searchInput}
               returnKeyType="search"
-              onSubmitEditing={() => timTour(0)}
+              onSubmitEditing={() => {
+                setMoGoiY(false);
+                timTour(0);
+              }}
             />
             {tuTim.length > 0 && (
-              <TouchableOpacity onPress={() => setTuTim('')}>
+              <TouchableOpacity
+                onPress={() => {
+                  setTuTim('');
+                  setMoGoiY(false);
+                }}
+              >
                 <Ionicons name="close-circle" size={18} color="#94a3b8" />
               </TouchableOpacity>
             )}
@@ -167,6 +195,40 @@ function ListTourScreen({ route, navigation }: any) {
             <Ionicons name="options-outline" size={20} color={showFilter ? '#ffffff' : '#0f172a'} />
           </TouchableOpacity>
         </View>
+
+        <GoiYTimKiemBox
+          tuKhoa={tuTim}
+          dangMo={moGoiY}
+          onDong={() => setMoGoiY(false)}
+          onChonTuKhoa={(tuChon) => {
+            setMoGoiY(false);
+            setTuTim(tuChon);
+            setTrang(0);
+            setThamSo((prev: any) => ({
+              ...prev,
+              trang: 0,
+              tenTim: tuChon.trim() || undefined,
+            }));
+          }}
+          onChonTour={(tour) => {
+            setMoGoiY(false);
+            navigation.navigate('Detail', { maTour: tour.maTour });
+          }}
+        />
+        </View>
+
+        {/* Banner ưu đãi khi đi từ tab Khuyến mãi */}
+        {promoBanner && (
+          <View style={styles.promoBanner}>
+            <Ionicons name="pricetag" size={16} color="#15803d" />
+            <Text style={styles.promoBannerText}>
+              Ưu đãi: <Text style={{ fontWeight: '700' }}>{promoBanner.tenKM || `Mã #${promoBanner.maKhuyenMai}`}</Text> (Mã #{promoBanner.maKhuyenMai}) — Chọn tour bên dưới và áp dụng ở bước thanh toán.
+            </Text>
+            <TouchableOpacity onPress={() => setPromoBanner(null)}>
+              <Ionicons name="close-circle" size={18} color="#15803d" />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Chip hiển thị loại tour đang lọc */}
         {activeCategoryName && (
@@ -377,6 +439,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 4,
     flexDirection: 'row',
+  },
+  promoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 12,
+    marginBottom: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  promoBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: '#166534',
+    lineHeight: 17,
   },
   activeFilterChip: {
     flexDirection: 'row',

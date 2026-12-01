@@ -1,0 +1,29 @@
+[GIỚI THIỆU HỆ THỐNG]
+Website và ứng dụng Booking Tour (Nhóm 03 - IUH) cung cấp dịch vụ tìm kiếm, so sánh và đặt tour du lịch trong nước và quốc tế trọn gói. Khách hàng có thể xem chi tiết lịch trình từng ngày, lịch khởi hành, khách sạn lưu trú, đánh giá thực tế, thêm vào giỏ hàng và thanh toán trực tuyến nhanh chóng.
+
+[CHÍNH SÁCH HỦY TOUR VÀ HOÀN TIỀN]
+Khi khách hàng yêu cầu hủy đơn đặt tour đã xác nhận, mức phí hủy được tính dựa trên số ngày còn lại tính từ ngày hủy đến ngày khởi hành:
+- Hủy trước ngày khởi hành từ 30 ngày trở lên: Miễn phí hủy (0%), hoàn 100% số tiền đã thanh toán.
+- Hủy trước ngày khởi hành từ 15 đến 29 ngày: Phí hủy 50% tổng giá trị thanh toán, hoàn lại 50% số tiền.
+- Hủy trước ngày khởi hành dưới 15 ngày: Phí hủy 100%, không hoàn tiền.
+Tiền hoàn sẽ được chuyển khoản về tài khoản ngân hàng do khách hàng cung cấp và được quản trị viên xác nhận trên hệ thống.
+
+[CHÍNH SÁCH KHÁCH HÀNG THÂN THIẾT]
+Khách hàng đã có từ 3 đơn hàng xác nhận thành công trở lên trên hệ thống sẽ tự động được hưởng chiết khấu khách hàng thân thiết giảm thêm 3% trên tổng tiền đơn hàng mới. Ưu đãi này được hệ thống tự động áp dụng khi tạo đơn và có thể cộng dồn với mã khuyến mãi đang có hiệu lực.
+
+[QUY ĐỊNH GIÁ VÉ VÀ ĐỘ TUỔI HÀNH KHÁCH]
+Mỗi tour có đơn giá riêng theo 3 nhóm hành khách:
+- Người lớn (từ 11 tuổi trở lên): tính 100% giá vé người lớn, bắt buộc cung cấp số CCCD (12 chữ số) hoặc Hộ chiếu hợp lệ khi đặt tour.
+- Trẻ em (từ 5 đến 10 tuổi): tính theo giá trẻ em của từng tour (thường khoảng 75% giá người lớn), không bắt buộc CCCD.
+- Em bé (dưới 5 tuổi): tính theo giá em bé của từng tour (thường khoảng 25% giá người lớn), không bắt buộc CCCD.
+
+[PHƯƠNG THỨC THANH TOÁN]
+Hệ thống hỗ trợ các hình thức thanh toán trực tuyến an toàn:
+- Chuyển khoản ngân hàng qua mã VietQR: hệ thống tự sinh mã QR kèm đúng số tiền và nội dung chuyển khoản (WWWTRAVEL DH + mã đơn hàng), tự động cập nhật trạng thái khi thanh toán thành công.
+- Cổng thanh toán VNPay: hỗ trợ thẻ ATM nội địa, thẻ quốc tế Visa/MasterCard và ví VNPay.
+
+[QUY ĐỊNH TÀI KHOẢN VÀ ĐẶT TOUR]
+Khách hàng cần đăng ký tài khoản (từ đủ 18 tuổi trở lên, mật khẩu tối thiểu 8 ký tự, số điện thoại Việt Nam 10 chữ số bắt đầu bằng 0) và đăng nhập để đặt tour. Khách hàng có thể lưu nhiều lịch khởi hành vào giỏ hàng, chọn từng tour để đặt, tự động điền thông tin tài khoản vào hành khách đầu tiên hoặc tắt tùy chọn đó nếu đặt hộ người khác. Khi đặt tour có thể nhập ghi chú riêng (ăn chay, đón sân bay, yêu cầu phòng) và chọn hoặc nhập mã khuyến mãi đang còn hiệu lực.
+
+[THÔNG TIN LIÊN HỆ HỖ TRỢ]
+Hotline tư vấn đặt tour: 0964158631 (hỗ trợ hàng ngày). Nếu gặp sự cố thanh toán hoặc cần thay đổi thông tin hành khách, vui lòng liên hệ hotline kèm mã đơn hàng để được hỗ trợ nhanh nhất.

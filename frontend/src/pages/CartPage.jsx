@@ -8,6 +8,7 @@ import {
     useXoaSachGio,
 } from '../hooks/useGioHang';
 import ConfirmModal from '../components/common/ConfirmModal';
+import { useAuth } from '../context/AuthContext';
 
 const formatVND = (val) => {
     if (val === null || val === undefined) return '0 đ';
@@ -23,6 +24,7 @@ const formatDate = (val) => {
 
 export default function CartPage() {
     const navigate = useNavigate();
+    const { user } = useAuth();
     const { data: items = [], isLoading, isError } = useGioHang();
     const updateMut = useCapNhatGioHang();
     const deleteMut = useXoaKhoiGio();
@@ -32,6 +34,7 @@ export default function CartPage() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [confirmClear, setConfirmClear] = useState(false);
     const [selectedMaLichKH, setSelectedMaLichKH] = useState(null);
+    const [hienYeuCauDangNhap, setHienYeuCauDangNhap] = useState(false);
 
     useEffect(() => {
         if (!items || items.length === 0) {
@@ -294,10 +297,16 @@ export default function CartPage() {
                         <button
                             type="button"
                             disabled={!selectedItem}
-                            onClick={() =>
-                                selectedItem &&
-                                navigate(`/booking/${selectedItem.maTour}?maLichKH=${selectedItem.maLichKhoiHanh}`)
-                            }
+                            onClick={() => {
+                                if (!selectedItem) return;
+                                if (!user) {
+                                    setHienYeuCauDangNhap(true);
+                                    return;
+                                }
+                                navigate(
+                                    `/booking/${selectedItem.maTour}?maLichKH=${selectedItem.maLichKhoiHanh}&adults=${selectedItem.soLuongNguoiLon || 1}&children=${selectedItem.soLuongTreEm || 0}&babies=${selectedItem.soLuongEmBe || 0}`
+                                );
+                            }}
                             style={{
                                 padding: '12px 22px',
                                 borderRadius: 10,
@@ -346,6 +355,27 @@ export default function CartPage() {
                     setConfirmClear(false);
                 }}
                 onCancel={() => setConfirmClear(false)}
+            />
+
+            <ConfirmModal
+                open={hienYeuCauDangNhap}
+                variant="warning"
+                title="Yêu cầu đăng nhập"
+                message="Vui lòng đăng nhập để đặt tour. Các tour trong giỏ hàng của bạn vẫn sẽ được giữ nguyên."
+                confirmText="Đăng nhập"
+                cancelText="Để sau"
+                onConfirm={() => {
+                    setHienYeuCauDangNhap(false);
+                    const urlDat = selectedItem
+                        ? `/booking/${selectedItem.maTour}?maLichKH=${selectedItem.maLichKhoiHanh}&adults=${selectedItem.soLuongNguoiLon || 1}&children=${selectedItem.soLuongTreEm || 0}&babies=${selectedItem.soLuongEmBe || 0}`
+                        : null;
+                    window.dispatchEvent(
+                        new CustomEvent('open-auth-modal', {
+                            detail: { tab: 'login', redirectTo: urlDat },
+                        })
+                    );
+                }}
+                onCancel={() => setHienYeuCauDangNhap(false)}
             />
         </div>
     );

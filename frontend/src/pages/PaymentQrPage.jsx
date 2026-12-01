@@ -3,6 +3,13 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { bookingApi } from '../api/booking/bookingApi';
 import '../styles/payment.css';
 
+function formatCountdown(totalSeconds) {
+    const safe = Math.max(0, Number(totalSeconds) || 0);
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export default function PaymentQrPage() {
     const { maDonHang: paramOrderId } = useParams();
     const [searchParams] = useSearchParams();
@@ -13,10 +20,12 @@ export default function PaymentQrPage() {
 
     const [paymentInfo, setPaymentInfo] = useState(null);
     const [isSuccess, setIsSuccess] = useState(false);
+    const [isExpired, setIsExpired] = useState(false);
+    const [secondsLeft, setSecondsLeft] = useState(900);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    // 1. Khởi tạo thanh toán hoặc xử lý callback từ VNPay
+    // 1. Khoi tao thanh toan hoac xu ly callback tu VNPay
     useEffect(() => {
         if (!maDonHang) {
             setError('Không tìm thấy mã đơn hàng để thanh toán.');
@@ -63,9 +72,17 @@ export default function PaymentQrPage() {
                 const data = res.data;
                 setPaymentInfo(data);
 
-                if (data.trangThai === 'DA_THANH_TOAN') {
+                if (data.trangThai === 'DA_THANH_TOAN' || data.trangThai === 'THANH_CONG') {
                     setIsSuccess(true);
                     return;
+                }
+                if (data.trangThai === 'DA_HUY' || data.trangThaiDonHang === 'DA_HUY') {
+                    setIsExpired(true);
+                    setSecondsLeft(0);
+                    return;
+                }
+                if (typeof data.conLaiGiay === 'number') {
+                    setSecondsLeft(data.conLaiGiay);
                 }
 
                 if (data.phuongThuc === 'VNPAY' && data.paymentUrl) {
@@ -84,14 +101,40 @@ export default function PaymentQrPage() {
         };
     }, [maDonHang, method, searchParams]);
 
+    // 2. Dong ho dem nguoc 15 phut
     useEffect(() => {
-        if (!maDonHang || !paymentInfo || isSuccess || method === 'VNPAY') return;
+        if (!paymentInfo || isSuccess || isExpired || method === 'VNPAY') return;
+
+        const tick = setInterval(() => {
+            setSecondsLeft(prev => {
+                if (prev <= 1) {
+                    clearInterval(tick);
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(tick);
+    }, [paymentInfo, isSuccess, isExpired, method]);
+
+    // 3. Tu dong kiem tra trang thai thanh toan moi 3 giay (nhan tien that tu SePay webhook)
+    useEffect(() => {
+        if (!maDonHang || !paymentInfo || isSuccess || isExpired || method === 'VNPAY') return;
 
         const interval = setInterval(async () => {
             try {
                 const res = await bookingApi.kiemTraTrangThai(maDonHang);
-                if (res.data?.trangThai === 'THANH_CONG') {
+                const status = res.data?.trangThai;
+                const orderStatus = res.data?.trangThaiDonHang;
+                if (typeof res.data?.conLaiGiay === 'number') {
+                    setSecondsLeft(res.data.conLaiGiay);
+                }
+                if (status === 'DA_THANH_TOAN' || status === 'THANH_CONG') {
                     setIsSuccess(true);
+                    clearInterval(interval);
+                } else if (status === 'DA_HUY' || orderStatus === 'DA_HUY') {
+                    setIsExpired(true);
                     clearInterval(interval);
                 }
             } catch (err) {
@@ -100,15 +143,15 @@ export default function PaymentQrPage() {
         }, 3000);
 
         return () => clearInterval(interval);
-    }, [maDonHang, paymentInfo, isSuccess, method]);
+    }, [maDonHang, paymentInfo, isSuccess, isExpired, method]);
 
-    // 3. Giả lập quét mã thành công khi demo
+    // 4. Gia lap quet ma thanh cong (danh cho demo nhanh)
     const handleSimulateScanSuccess = async () => {
         try {
             await bookingApi.giaLapVietQrThanhCong(maDonHang);
             setIsSuccess(true);
-        } catch {
-            alert('Không thể cập nhật trạng thái thanh toán.');
+        } catch (err) {
+            setError(err?.response?.data?.message || 'Không thể cập nhật trạng thái thanh toán.');
         }
     };
 
@@ -141,7 +184,7 @@ export default function PaymentQrPage() {
                         </div>
                         <h2>Thanh toán thành công!</h2>
                         <p className="success-desc">
-                           Đã ghi nhận thanh toán cho đơn hàng <strong>#{maDonHang}</strong> tại <strong>WWWTravel</strong>.
+                            Đã ghi nhận thanh toán cho đơn hàng <strong>#{maDonHang}</strong> tại <strong>WWWTravel</strong>.
                         </p>
                         <div className="receipt-box">
                             <div>
@@ -157,13 +200,39 @@ export default function PaymentQrPage() {
                                 <span className="badge-paid">Đã xác nhận</span>
                             </div>
                         </div>
-                        <Link to="/" className="btn-home">Quay về trang chủ</Link>
+                        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <Link to="/account" className="btn-home">Xem lịch sử đơn hàng</Link>
+                            <Link to="/" className="btn-home" style={{ background: '#475569' }}>Quay về trang chủ</Link>
+                        </div>
+                    </div>
+                ) : isExpired ? (
+                    <div className="payment-success-box">
+                        <h2 style={{ color: '#dc2626' }}>Đơn hàng đã hết hạn thanh toán</h2>
+                        <p className="success-desc">
+                            Đơn hàng <strong>#{maDonHang}</strong> đã tự động hủy do quá thời hạn 15 phút chưa nhận được thanh toán. Số chỗ đã được hoàn trả lại cho lịch khởi hành.
+                        </p>
+                        <Link to="/find-your-tour" className="btn-home">Đặt tour lại</Link>
                     </div>
                 ) : (
                     <div className="payment-qr-box">
-                        <span className="payment-tag">THANH TOÁN KHÔNG CẦN ĐĂNG NHẬP</span>
+                        <span className="payment-tag">THANH TOÁN VIETQR TỰ ĐỘNG</span>
                         <h2>Quét mã QR để thanh toán</h2>
-                        <p>Mở ứng dụng ngân hàng hoặc ví điện tử hỗ trợ VietQR để quét mã</p>
+                        <p>Mở ứng dụng ngân hàng để quét mã VietQR — hệ thống tự động xác nhận ngay khi nhận được tiền</p>
+
+                        <div
+                            style={{
+                                margin: '10px auto 14px',
+                                padding: '8px 14px',
+                                borderRadius: 999,
+                                display: 'inline-block',
+                                background: secondsLeft <= 180 ? '#fef2f2' : '#fef3c7',
+                                color: secondsLeft <= 180 ? '#b91c1c' : '#92400e',
+                                fontWeight: 700,
+                                fontSize: 14,
+                            }}
+                        >
+                            Thời gian thanh toán còn lại: {formatCountdown(secondsLeft)}
+                        </div>
 
                         {paymentInfo?.qrUrl && (
                             <div className="qr-wrapper">
@@ -172,6 +241,18 @@ export default function PaymentQrPage() {
                         )}
 
                         <div className="payment-info-list">
+                            <div>
+                                <span>Ngân hàng:</span>
+                                <strong>{paymentInfo?.bankId || 'BIDV'}</strong>
+                            </div>
+                            <div>
+                                <span>Số tài khoản:</span>
+                                <strong>{paymentInfo?.accountNo || '6513141365'}</strong>
+                            </div>
+                            <div>
+                                <span>Chủ tài khoản:</span>
+                                <strong>{paymentInfo?.accountName || 'LE THE ANH'}</strong>
+                            </div>
                             <div>
                                 <span>Mã đơn hàng:</span>
                                 <strong>#{maDonHang}</strong>
@@ -183,14 +264,14 @@ export default function PaymentQrPage() {
                                 </strong>
                             </div>
                             <div>
-                                <span>Nội dung CK:</span>
+                                <span>Nội dung CK (bắt buộc giữ nguyên):</span>
                                 <strong>{paymentInfo?.noiDung}</strong>
                             </div>
                         </div>
 
                         <div className="waiting-status">
                             <span className="spinner-dot"></span>
-                            Đang chờ hệ thống xác nhận thanh toán...
+                            Đang chờ hệ thống nhận tiền thật từ ngân hàng...
                         </div>
 
                         <button
@@ -198,7 +279,7 @@ export default function PaymentQrPage() {
                             className="btn-demo-confirm"
                             onClick={handleSimulateScanSuccess}
                         >
-                            Thành công
+                            Giả lập thanh toán thành công (Demo)
                         </button>
                     </div>
                 )}

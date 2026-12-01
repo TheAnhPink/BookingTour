@@ -15,12 +15,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { apiCapNhatHoSo, apiDoiMatKhau } from '../api/authApi';
 import { formatDateOnly, parseAdminError } from '../utils/adminUtils';
 import DatePickerField from '../components/common/DatePickerField';
+import LichSuDonHangSection from '../components/LichSuDonHangSection';
 
 export default function AccountScreen() {
   const navigation = useNavigation<any>();
   const { user, isAdmin, dangXuat, capNhatUserLocal } = useAuth();
 
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<'profile' | 'orders'>('profile');
 
   // State modal chỉnh sửa hồ sơ
   const [editOpen, setEditOpen] = useState(false);
@@ -176,20 +178,70 @@ export default function AccountScreen() {
           </TouchableOpacity>
         )}
 
-        <View style={styles.infoCard}>
-          <View style={styles.infoHeader}>
-            <Text style={styles.infoHeaderTitle}>Thông tin cá nhân</Text>
-            <TouchableOpacity style={styles.editLinkBtn} onPress={openEditProfile}>
-              <Ionicons name="create-outline" size={16} color="#2563eb" />
-              <Text style={styles.editLinkText}>Chỉnh sửa</Text>
-            </TouchableOpacity>
-          </View>
-          <InfoRow icon="person-outline" label="Họ và tên" value={user.hoTen || '—'} />
-          <InfoRow icon="mail-outline" label="Email" value={user.email || '—'} />
-          <InfoRow icon="call-outline" label="Số điện thoại" value={user.soDienThoai || '—'} />
-          <InfoRow icon="card-outline" label="CCCD / Hộ chiếu" value={user.cccdHoChieu || '—'} />
-          <InfoRow icon="calendar-outline" label="Ngày sinh" value={formatDateOnly(user.ngaySinh)} />
+        {/* Tab chuyen doi Ho so / Lich su don hang */}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity
+            style={[
+              styles.secondaryActionBtn,
+              activeTab === 'profile' && { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+            ]}
+            onPress={() => setActiveTab('profile')}
+          >
+            <Ionicons
+              name="person-outline"
+              size={16}
+              color={activeTab === 'profile' ? '#ffffff' : '#0f172a'}
+            />
+            <Text
+              style={[
+                styles.secondaryActionText,
+                activeTab === 'profile' && { color: '#ffffff' },
+              ]}
+            >
+              Thông tin cá nhân
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.secondaryActionBtn,
+              activeTab === 'orders' && { backgroundColor: '#0f172a', borderColor: '#0f172a' },
+            ]}
+            onPress={() => setActiveTab('orders')}
+          >
+            <Ionicons
+              name="receipt-outline"
+              size={16}
+              color={activeTab === 'orders' ? '#ffffff' : '#0f172a'}
+            />
+            <Text
+              style={[
+                styles.secondaryActionText,
+                activeTab === 'orders' && { color: '#ffffff' },
+              ]}
+            >
+              Lịch sử đơn hàng
+            </Text>
+          </TouchableOpacity>
         </View>
+
+        {activeTab === 'orders' ? (
+          <LichSuDonHangSection />
+        ) : (
+          <View style={styles.infoCard}>
+            <View style={styles.infoHeader}>
+              <Text style={styles.infoHeaderTitle}>Thông tin cá nhân</Text>
+              <TouchableOpacity style={styles.editLinkBtn} onPress={openEditProfile}>
+                <Ionicons name="create-outline" size={16} color="#2563eb" />
+                <Text style={styles.editLinkText}>Chỉnh sửa</Text>
+              </TouchableOpacity>
+            </View>
+            <InfoRow icon="person-outline" label="Họ và tên" value={user.hoTen || '—'} />
+            <InfoRow icon="mail-outline" label="Email" value={user.email || '—'} />
+            <InfoRow icon="call-outline" label="Số điện thoại" value={user.soDienThoai || '—'} />
+            <InfoRow icon="card-outline" label="CCCD / Hộ chiếu" value={user.cccdHoChieu || '—'} />
+            <InfoRow icon="calendar-outline" label="Ngày sinh" value={formatDateOnly(user.ngaySinh)} />
+          </View>
+        )}
 
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.secondaryActionBtn} onPress={openChangePass}>

@@ -181,12 +181,6 @@ public class DatTourServiceImpl implements DatTourService {
                 .build();
     }
 
-    private static final Long GUEST_USER_ID = 1L; // Thay bằng mã người dùng khách vãng lai có sẵn trong DB
-    @Override
-    @Transactional
-    public DatTourResponse datTourPublic(DatTourRequest request) {
-        return datTour(request, GUEST_USER_ID);
-    }
     private String taoMaGiaoDich(PhuongThucThanhToan phuongThuc) {
         String digits = String.format("%010d", Math.abs(System.nanoTime() % 10_000_000_000L));
         String shortRandom = String.format("%06d", java.util.concurrent.ThreadLocalRandom.current().nextInt(1_000_000));

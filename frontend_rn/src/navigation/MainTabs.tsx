@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { TabParamList } from '../../App';
 import HomeScreen from '../screens/HomeScreen';
 import ListTourScreen from '../screens/ListTourScreen';
+import KhuyenMaiScreen from '../screens/KhuyenMaiScreen';
 import AccountScreen from '../screens/AccountScreen';
 import { Ionicons } from '@expo/vector-icons';
 import CartButton from '../components/CartButton';
@@ -29,6 +30,9 @@ function MainTabs() {
           }
           if (route.name === 'List') {
             return <Ionicons name={focused ? 'map' : 'map-outline'} size={size} color={color} />;
+          }
+          if (route.name === 'Deals') {
+            return <Ionicons name={focused ? 'pricetag' : 'pricetag-outline'} size={size} color={color} />;
           }
           return <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />;
         },
@@ -61,6 +65,11 @@ function MainTabs() {
         name="List"
         component={ListTourScreen}
         options={{ tabBarLabel: 'Danh sách tour', headerTitle: 'Danh sách tour' }}
+      />
+      <Tab.Screen
+        name="Deals"
+        component={KhuyenMaiScreen}
+        options={{ tabBarLabel: 'Khuyến mãi', headerTitle: 'Khuyến mãi' }}
       />
       <Tab.Screen
         name="Account"

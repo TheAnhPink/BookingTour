@@ -455,6 +455,17 @@ export default function Header() {
     navigate(`/find-your-tour?tenTim=${encodeURIComponent(trimmed)}`);
   }
 
+  const pendingRedirectRef = useRef(null);
+
+  useEffect(() => {
+    const handleOpenAuthEvent = (e) => {
+      pendingRedirectRef.current = e?.detail?.redirectTo || null;
+      openAuthModal(e?.detail?.tab || 'login');
+    };
+    window.addEventListener('open-auth-modal', handleOpenAuthEvent);
+    return () => window.removeEventListener('open-auth-modal', handleOpenAuthEvent);
+  }, []);
+
   function openAuthModal(tab = 'login') {
     setAuthNotice(null);
     setLoginErrors({});
@@ -483,7 +494,12 @@ export default function Header() {
       setLoginPassword('');
       setAuthOpen(false);
 
-      if (loggedInUser?.vaiTro === 'QUAN_TRI_VIEN') {
+      const redirectTarget = pendingRedirectRef.current;
+      pendingRedirectRef.current = null;
+
+      if (redirectTarget) {
+        navigate(redirectTarget);
+      } else if (loggedInUser?.vaiTro === 'QUAN_TRI_VIEN') {
         navigate('/admin');
       }
     } catch (err) {
@@ -741,7 +757,7 @@ export default function Header() {
 
         <div className="header-actions">
           <div className="header-phone">
-            <span>📞 0816969671</span>
+            <span>📞 0964158631</span>
             <small>or call your travel advisor</small>
           </div>
 

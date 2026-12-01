@@ -3,6 +3,7 @@ package iuh.fit.backend.controller.publics;
 import iuh.fit.backend.entity.*;
 import iuh.fit.backend.repository.DonHangRepository;
 import iuh.fit.backend.repository.ThanhToanRepository;
+import iuh.fit.backend.service.TuDongHuyDonQuaHanService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +15,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -26,14 +28,15 @@ public class PublicPaymentController {
 
     private final DonHangRepository donHangRepository;
     private final ThanhToanRepository thanhToanRepository;
+    private final TuDongHuyDonQuaHanService tuDongHuyDonQuaHanService;
 
     @Value("${app.vietqr.bank-id:MB}")
     private String vietQrBankId;
 
-    @Value("${app.vietqr.account-no:0901234567}")
+    @Value("${app.vietqr.account-no:040905300905}")
     private String vietQrAccountNo;
 
-    @Value("${app.vietqr.account-name:WWWTRAVEL BOOKING}")
+    @Value("${app.vietqr.account-name:LE THE ANH}")
     private String vietQrAccountName;
 
     @Value("${app.webhook.api-key:}")
@@ -60,22 +63,28 @@ public class PublicPaymentController {
         DonHang donHang = donHangRepository.findById(maDonHang)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
 
+        // Kiem tra neu don da qua 15 phut chua thanh toan thi huy luon
+        tuDongHuyDonQuaHanService.huyDonNeuQuaHan(donHang);
+
         ThanhToan thanhToan = thanhToanRepository.findTopByDonHang_MaDonHangOrderByThoiGianDesc(maDonHang)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy giao dịch thanh toán"));
 
+        long conLaiGiay = tinhSoGiayConLai(donHang);
         long soTien = thanhToan.getSoTien().longValue();
         String noiDung = "WWWTRAVEL DH" + donHang.getMaDonHang();
 
         if ("VNPAY".equalsIgnoreCase(phuongThuc)) {
             String paymentUrl = buildVnPayUrl(maDonHang, soTien, noiDung, getClientIp(request));
-            return ResponseEntity.ok(Map.of(
-                    "phuongThuc", "VNPAY",
-                    "maDonHang", maDonHang,
-                    "soTien", soTien,
-                    "noiDung", noiDung,
-                    "paymentUrl", paymentUrl,
-                    "trangThai", thanhToan.getTrangThai().name()
-            ));
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("phuongThuc", "VNPAY");
+            resp.put("maDonHang", maDonHang);
+            resp.put("soTien", soTien);
+            resp.put("noiDung", noiDung);
+            resp.put("paymentUrl", paymentUrl);
+            resp.put("trangThai", thanhToan.getTrangThai().name());
+            resp.put("trangThaiDonHang", donHang.getTrangThai().name());
+            resp.put("conLaiGiay", conLaiGiay);
+            return ResponseEntity.ok(resp);
         }
 
         String qrUrl = String.format(
@@ -87,25 +96,45 @@ public class PublicPaymentController {
                 URLEncoder.encode(vietQrAccountName, StandardCharsets.UTF_8)
         );
 
-        return ResponseEntity.ok(Map.of(
-                "phuongThuc", "VIETQR",
-                "maDonHang", maDonHang,
-                "soTien", soTien,
-                "noiDung", noiDung,
-                "qrUrl", qrUrl,
-                "trangThai", thanhToan.getTrangThai().name()
-        ));
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("phuongThuc", "VIETQR");
+        resp.put("maDonHang", maDonHang);
+        resp.put("soTien", soTien);
+        resp.put("noiDung", noiDung);
+        resp.put("qrUrl", qrUrl);
+        resp.put("bankId", vietQrBankId);
+        resp.put("accountNo", vietQrAccountNo);
+        resp.put("accountName", vietQrAccountName);
+        resp.put("trangThai", thanhToan.getTrangThai().name());
+        resp.put("trangThaiDonHang", donHang.getTrangThai().name());
+        resp.put("conLaiGiay", conLaiGiay);
+        return ResponseEntity.ok(resp);
     }
 
     @GetMapping("/trang-thai/{maDonHang}")
     public ResponseEntity<?> kiemTraTrangThai(@PathVariable Long maDonHang) {
+        DonHang donHang = donHangRepository.findById(maDonHang)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        tuDongHuyDonQuaHanService.huyDonNeuQuaHan(donHang);
+
         ThanhToan thanhToan = thanhToanRepository.findTopByDonHang_MaDonHangOrderByThoiGianDesc(maDonHang)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy giao dịch"));
 
         return ResponseEntity.ok(Map.of(
                 "maDonHang", maDonHang,
-                "trangThai", thanhToan.getTrangThai().name()
+                "trangThai", thanhToan.getTrangThai().name(),
+                "trangThaiDonHang", donHang.getTrangThai().name(),
+                "conLaiGiay", tinhSoGiayConLai(donHang)
         ));
+    }
+
+    private long tinhSoGiayConLai(DonHang donHang) {
+        if (donHang == null || donHang.getTrangThai() != TrangThaiDonHang.CHO_XU_LY || donHang.getNgayDat() == null) {
+            return 0L;
+        }
+        LocalDateTime hanChot = donHang.getNgayDat().plusMinutes(TuDongHuyDonQuaHanService.SO_PHUT_CHO_THANH_TOAN);
+        long seconds = Duration.between(LocalDateTime.now(), hanChot).getSeconds();
+        return Math.max(0L, seconds);
     }
 
     @PostMapping("/vietqr/webhook")
@@ -118,6 +147,12 @@ public class PublicPaymentController {
             if (!expected.equals(authHeader) && !webhookApiKey.equals(authHeader)) {
                 return ResponseEntity.status(401).body(Map.of("error", "Invalid webhook key"));
             }
+        }
+
+        // SePay gui transferType = "in" cho tien vao, bo qua giao dich tien ra ("out")
+        String transferType = Objects.toString(body.get("transferType"), "in");
+        if ("out".equalsIgnoreCase(transferType)) {
+            return ResponseEntity.ok(Map.of("success", true, "ignored", "outgoing transfer"));
         }
 
         String content = Objects.toString(body.get("content"), Objects.toString(body.get("description"), ""));
@@ -139,6 +174,11 @@ public class PublicPaymentController {
             return ResponseEntity.badRequest().body(Map.of("message", "Đơn hàng không tồn tại"));
         }
 
+        // Khong xac nhan don da bi huy qua han 15 phut
+        if (tuDongHuyDonQuaHanService.huyDonNeuQuaHan(donHang) || donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
+            return ResponseEntity.ok(Map.of("success", false, "message", "Đơn hàng đã hết hạn thanh toán"));
+        }
+
         if (transferAmount >= thanhToan.getSoTien().longValue()) {
             danhDauThanhCong(donHang, thanhToan);
         }
@@ -150,11 +190,14 @@ public class PublicPaymentController {
     public ResponseEntity<?> giaLapVietQrThanhCong(@PathVariable Long maDonHang) {
         DonHang donHang = donHangRepository.findById(maDonHang)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        if (tuDongHuyDonQuaHanService.huyDonNeuQuaHan(donHang) || donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Đơn hàng đã hết hạn 15 phút và bị hủy"));
+        }
         ThanhToan thanhToan = thanhToanRepository.findTopByDonHang_MaDonHangOrderByThoiGianDesc(maDonHang)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy giao dịch"));
 
         danhDauThanhCong(donHang, thanhToan);
-        return ResponseEntity.ok(Map.of("maDonHang", maDonHang, "trangThai", "THANH_CONG"));
+        return ResponseEntity.ok(Map.of("maDonHang", maDonHang, "trangThai", TrangThaiThanhToan.DA_THANH_TOAN.name()));
     }
 
     @GetMapping("/vnpay/ipn")

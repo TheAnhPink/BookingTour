@@ -5,13 +5,14 @@ import { Provider } from 'react-redux';
 import { store } from './src/redux/store';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 
 import MainTabs from './src/navigation/MainTabs';
 import AdminTabs from './src/navigation/AdminTabs';
 import DetailScreen from './src/screens/DetailScreen';
 import CartScreen from './src/screens/CartScreen';
 import CartButton from './src/components/CartButton';
+import BongBongChatAi from './src/components/BongBongChatAi';
 import { AuthProvider } from './src/contexts/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
@@ -19,7 +20,8 @@ import CheckoutScreen from './src/screens/CheckoutScreen';
 
 export type TabParamList = {
   Home: undefined;
-  List: { tenTim?: string; maLoaiTim?: number } | undefined;
+  List: { tenTim?: string; maLoaiTim?: number; maKhuyenMai?: number; tenKM?: string } | undefined;
+  Deals: undefined;
   Account: undefined;
 };
 
@@ -48,13 +50,14 @@ export type RootStackParamList = {
 
 const queryClient = new QueryClient();
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 export default function App() {
   return (
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <NavigationContainer>
+          <NavigationContainer ref={navigationRef}>
             <Stack.Navigator>
               {/* 3 màn hình chính */}
               <Stack.Screen
@@ -117,6 +120,7 @@ export default function App() {
                 options={{ headerShown: false }}
               />
             </Stack.Navigator>
+            <BongBongChatAi navigationRef={navigationRef} />
           </NavigationContainer>
         </AuthProvider>
       </QueryClientProvider>

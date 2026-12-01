@@ -8,7 +8,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 public interface DonHangRepository extends JpaRepository<DonHang, Long> {
+    List<DonHang> findByNguoiDung_MaNguoiDungOrderByNgayDatDesc(Long maNguoiDung);
+    List<DonHang> findByTrangThaiAndNgayDatBefore(TrangThaiDonHang trangThai, LocalDateTime cutoff);
     int countByNguoiDung_MaNguoiDungAndTrangThai(Long maNguoiDung, TrangThaiDonHang trangThai);
     boolean existsByNguoiDung_MaNguoiDung(Long maNguoiDung);
     long countByNguoiDung_MaNguoiDung(Long maNguoiDung);
