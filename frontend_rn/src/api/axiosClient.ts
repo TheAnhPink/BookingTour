@@ -2,17 +2,14 @@ import axios from 'axios';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const duongDan =
-  Platform.OS === 'web'
-    ? 'http://localhost:8080/api'
-    : 'http://192.168.220.1:8080/api';
+const duongDan = 'https://backendbookingtour-deploy.onrender.com/api';
 
 const axiosClient = axios.create({
   baseURL: duongDan,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,
+  timeout: 30000,
   withCredentials: true,
 });
 
