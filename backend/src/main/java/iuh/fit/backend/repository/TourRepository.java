@@ -54,6 +54,8 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
             "FROM Tour t WHERE t.trangThai = :trangThai ORDER BY t.maTour DESC")
     List<TourDTO> findFeaturedTours(@Param("trangThai") TrangThaiTour trangThai, Pageable pageable);
 
+
+
 //    admin
     @Query(value = "SELECT t FROM Tour t LEFT JOIN FETCH t.loaiTour lt " +
             "WHERE (:tenTim IS NULL OR LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :tenTim, '%')) " +
@@ -83,4 +85,14 @@ public interface TourRepository extends JpaRepository<Tour, Long> {
             "OR LOWER(t.loaiTour.tenLoai) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
             "ORDER BY RAND()")
     List<TourDTO> searchByAiKeywords(@Param("keyword") String keyword, Pageable pageable);
+
+
+    @Query("""
+    SELECT DISTINCT t FROM Tour t
+    LEFT JOIN t.loaiTour lt
+    WHERE LOWER(t.tenTour) LIKE LOWER(CONCAT('%', :kw, '%'))
+       OR LOWER(t.diemDen) LIKE LOWER(CONCAT('%', :kw, '%'))
+       OR (lt IS NOT NULL AND LOWER(lt.tenLoai) LIKE LOWER(CONCAT('%', :kw, '%')))
+    """)
+    List<Tour> searchForHeader(@Param("kw") String kw, Pageable pageable);
 }

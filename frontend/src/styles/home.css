@@ -106,6 +106,115 @@
     color: #1a2b3c; /* Màu đậm như trong ảnh mẫu */
     font-weight: 500;
 }
+.hero-search-container {
+  position: relative;
+}
+
+.hero-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+}
+
+.hero-search-clear:hover {
+  background: #f1f5f9;
+  color: #0b1b2a;
+}
+
+.hero-search-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(11, 27, 42, 0.22);
+  border: 1px solid #e2e8f0;
+  padding: 14px 16px;
+  z-index: 900;
+  max-height: 420px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.hero-search-section + .hero-search-section {
+  margin-top: 14px;
+}
+
+.hero-search-heading {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0b1b2a;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid #0b1b2a;
+}
+
+.hero-search-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  border-left: 3px solid #16a34a;
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.hero-search-item:last-child {
+  margin-bottom: 0;
+}
+
+.hero-search-item:hover {
+  background: #f8fafc;
+}
+
+.hero-search-item--tour {
+  border-left-color: #16a34a;
+}
+
+.hero-search-item--dest {
+  border-left-color: #f97316;
+}
+
+.hero-search-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #0b1b2a;
+  line-height: 1.35;
+}
+
+.hero-search-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #475569;
+}
+
+.hero-search-price {
+  font-weight: 700;
+  color: #15803d;
+}
+
+.hero-search-empty {
+  font-size: 13px;
+  color: #64748b;
+  padding: 6px 0;
+}
 
 /* Responsive cho điện thoại */
 @media (max-width: 768px) {

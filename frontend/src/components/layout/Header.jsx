@@ -1,10 +1,37 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, User } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { ShoppingCart, User, Search, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { parseAuthError } from '../../api/auth/authApi';
 import { useGioHang } from '../../hooks/useGioHang';
+import { searchApi } from '../../api/searchApi';
 import '../../styles/layout.css';
+
+const LOAI_TOUR_ROUTE_MAP = {
+  'tour trong nước': '/loai-tour/tour-trong-nuoc',
+  'tour quốc tế': '/loai-tour/tour-quoc-te',
+  'tour nghỉ dưỡng': '/loai-tour/tour-nghi-duong',
+  'tour mạo hiểm': '/loai-tour/tour-mao-hiem',
+  'tour văn hóa - di sản': '/loai-tour/tour-van-hoa-di-san',
+  'tour sinh thái - khám phá': '/loai-tour/tour-sinh-thai-kham-pha',
+  'tour hành hương - tâm linh': '/loai-tour/tour-hanh-huong-tam-linh',
+};
+
+const formatVND = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return new Intl.NumberFormat('vi-VN').format(num) + ' đ';
+};
+
+const formatDealBadge = (deal) => {
+  if (!deal) return 'Ưu đãi';
+  if (deal.phanTramGiam != null && Number(deal.phanTramGiam) > 0) {
+    return `Giảm ${deal.phanTramGiam}%`;
+  }
+  const tien = formatVND(deal.soTienGiam);
+  if (tien) return `Giảm ${tien}`;
+  return deal.maCode || 'Khuyến mãi';
+};
 
 function HeaderCartButton() {
   const { data: items = [] } = useGioHang();
@@ -197,6 +224,7 @@ const OUR_TOURS_TABS = [
 
 export default function Header() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAdmin, login, register, logout } = useAuth();
 
   const [showTopBar, setShowTopBar] = useState(true);
@@ -224,6 +252,17 @@ export default function Header() {
   const [activeTourTab, setActiveTourTab] = useState('new');
   const [toursFromDb, setToursFromDb] = useState([]);
   const [loadingTours, setLoadingTours] = useState(false);
+
+  // Tìm kiếm + dropdown gợi ý trên Header
+  const searchBoxRef = useRef(null);
+  const searchInputRef = useRef(null);
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [suggestedDeals, setSuggestedDeals] = useState([]);
+  const [suggestedTours, setSuggestedTours] = useState([]);
+  const [suggestedLoaiTours, setSuggestedLoaiTours] = useState([]);
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -256,6 +295,60 @@ export default function Header() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [authOpen]);
+
+  useEffect(() => {
+    setDropdownOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSuggestedDeals([]);
+      setSuggestedTours([]);
+      setSuggestedLoaiTours([]);
+      setLoadingSuggestions(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingSuggestions(true);
+
+    const timer = setTimeout(() => {
+      searchApi
+        .getSuggestions(trimmed, 5)
+        .then((res) => {
+          if (cancelled) return;
+          const data = res?.data || {};
+          setSuggestedDeals(Array.isArray(data.deals) ? data.deals : []);
+          setSuggestedTours(Array.isArray(data.tours) ? data.tours : []);
+          setSuggestedLoaiTours(Array.isArray(data.loaiTours) ? data.loaiTours : []);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setSuggestedDeals([]);
+          setSuggestedTours([]);
+          setSuggestedLoaiTours([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingSuggestions(false);
+        });
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
 
   useEffect(() => {
     let active = true;
@@ -328,6 +421,40 @@ export default function Header() {
     }));
   }, [toursFromDb, currentTourTabObj]);
 
+  function handleSelectDeal(deal) {
+    setDropdownOpen(false);
+    const id = deal?.maKhuyenMai;
+    navigate(
+      id
+        ? `/deals?maKhuyenMai=${id}`
+        : `/deals?q=${encodeURIComponent(searchQuery.trim())}`
+    );
+  }
+
+  function handleSelectTour(tour) {
+    setDropdownOpen(false);
+    navigate(`/tour/${tour.maTour}`);
+  }
+
+  function handleSelectLoaiTour(lt) {
+    const ten = (lt?.tenLoai || lt?.tenLoaiTour || '').trim();
+    const route = LOAI_TOUR_ROUTE_MAP[ten.toLowerCase()];
+    setDropdownOpen(false);
+    if (route) {
+      navigate(route);
+    } else {
+      navigate(`/find-your-tour?loaiTour=${encodeURIComponent(ten)}`);
+    }
+  }
+
+  function handleSearchSubmit(e) {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    setDropdownOpen(false);
+    navigate(`/find-your-tour?tenTim=${encodeURIComponent(trimmed)}`);
+  }
+
   function openAuthModal(tab = 'login') {
     setAuthNotice(null);
     setLoginErrors({});
@@ -375,7 +502,6 @@ export default function Header() {
     e.preventDefault();
     if (submitting) return;
 
-    // Kiểm tra khớp mật khẩu nhập lại (trường chỉ tồn tại ở FE)
     if (regPassword && regPassword !== regConfirm) {
       setRegErrors({ regConfirm: 'Mật khẩu nhập lại không khớp.' });
       setAuthNotice({
@@ -431,6 +557,12 @@ export default function Header() {
     navigate('/');
   }
 
+  const trimmedSearch = searchQuery.trim();
+  const hasSearchResults =
+    suggestedDeals.length > 0 ||
+    suggestedTours.length > 0 ||
+    suggestedLoaiTours.length > 0;
+
   return (
     <header className="header">
       <div className={`top-bar ${showTopBar ? 'show' : 'hide'}`}>
@@ -458,7 +590,6 @@ export default function Header() {
                 Log In / Sign Up
               </button>
             )}
-            
           </div>
         </div>
       </div>
@@ -499,7 +630,6 @@ export default function Header() {
                 <div className="mega-content-header">
                   <div>
                     <h3>{currentTourTabObj.label}</h3>
-                    
                   </div>
                   <div className="mega-actions">
                     <Link to="/why-collette" className="btn-learn-more">
@@ -544,7 +674,6 @@ export default function Header() {
 
           <Link to="/insight" className="nav-link">Insight</Link>
 
-
           <div className="nav-dropdown">
             <a href="#" className="nav-link">Ways to Travel ▾</a>
             <div className="mega-menu">
@@ -585,7 +714,6 @@ export default function Header() {
                   <span>Sustainable Travel</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </Link>
-                
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
@@ -605,8 +733,6 @@ export default function Header() {
             </div>
           </div>
 
-          
-
           <Link className="nav-link" to="/deals">Deals</Link>
           {isAdmin && (
             <Link className="nav-link" to="/admin">Quản trị</Link>
@@ -618,12 +744,145 @@ export default function Header() {
             <span>📞 0816969671</span>
             <small>or call your travel advisor</small>
           </div>
-          <a href="#" className="btn-search">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b1b2a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </a>
+
+          <div ref={searchBoxRef} className="hdr-search-box">
+            {searchExpanded ? (
+              <form className="hdr-search-form" onSubmit={handleSearchSubmit} role="search">
+                <Search size={16} className="hdr-search-icon" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  className="hdr-search-input"
+                  placeholder="Tìm deal, tour, loại tour..."
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (trimmedSearch) setDropdownOpen(true);
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    setDropdownOpen(val.trim().length > 0);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="hdr-search-clear"
+                  aria-label="Xóa hoặc đóng tìm kiếm"
+                  onClick={() => {
+                    if (searchQuery) {
+                      setSearchQuery('');
+                      setSuggestedDeals([]);
+                      setSuggestedTours([]);
+                      setSuggestedLoaiTours([]);
+                      setDropdownOpen(false);
+                    } else {
+                      setSearchExpanded(false);
+                      setDropdownOpen(false);
+                    }
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="btn-search"
+                aria-label="Mở tìm kiếm"
+                onClick={() => {
+                  setSearchExpanded(true);
+                  setTimeout(() => searchInputRef.current?.focus(), 0);
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b1b2a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </button>
+            )}
+
+            {searchExpanded && dropdownOpen && trimmedSearch.length > 0 && (
+              <div className="hdr-search-dropdown">
+                {loadingSuggestions ? (
+                  <div className="hdr-search-empty">Đang tìm gợi ý...</div>
+                ) : (
+                  <>
+                    {suggestedDeals.length > 0 && (
+                      <div className="hdr-search-section">
+                        <div className="hdr-search-heading">Deals</div>
+                        {suggestedDeals.map((deal, idx) => (
+                          <button
+                            key={deal.maKhuyenMai ?? idx}
+                            type="button"
+                            className="hdr-search-item hdr-search-item--deal"
+                            onClick={() => handleSelectDeal(deal)}
+                          >
+                            <div className="hdr-search-title">
+                              {deal.tenKhuyenMai || 'Ưu đãi tour'}
+                            </div>
+                            <div className="hdr-search-sub hdr-search-sub--deal">
+                              {formatDealBadge(deal)}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {suggestedTours.length > 0 && (
+                      <div className="hdr-search-section">
+                        <div className="hdr-search-heading">Tours</div>
+                        {suggestedTours.map((tour) => {
+                          const priceText = formatVND(tour.giaNguoiLon);
+                          return (
+                            <button
+                              key={tour.maTour}
+                              type="button"
+                              className="hdr-search-item hdr-search-item--tour"
+                              onClick={() => handleSelectTour(tour)}
+                            >
+                              <div className="hdr-search-title">{tour.tenTour}</div>
+                              <div className="hdr-search-sub">
+                                {priceText && (
+                                  <span className="hdr-search-price">{priceText}</span>
+                                )}
+                                {tour.diemDen && <span>{tour.diemDen}</span>}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {suggestedLoaiTours.length > 0 && (
+                      <div className="hdr-search-section">
+                        <div className="hdr-search-heading">Loại tour</div>
+                        {suggestedLoaiTours.map((lt, idx) => {
+                          const ten = lt.tenLoai || lt.tenLoaiTour;
+                          return (
+                            <button
+                              key={lt.maLoaiTour ?? idx}
+                              type="button"
+                              className="hdr-search-item hdr-search-item--loai"
+                              onClick={() => handleSelectLoaiTour(lt)}
+                            >
+                              <div className="hdr-search-title">{ten}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {!hasSearchResults && (
+                      <div className="hdr-search-empty">
+                        Không tìm thấy kết quả cho &ldquo;{trimmedSearch}&rdquo;
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <HeaderCartButton />
           <Link
             to="/account"
