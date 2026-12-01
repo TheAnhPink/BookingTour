@@ -757,7 +757,7 @@ export default function Header() {
 
         <div className="header-actions">
           <div className="header-phone">
-            <span>📞 0964158631</span>
+            <span>📞 0816969671</span>
             <small>or call your travel advisor</small>
           </div>
 
