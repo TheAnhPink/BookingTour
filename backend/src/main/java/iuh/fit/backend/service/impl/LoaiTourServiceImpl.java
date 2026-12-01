@@ -48,4 +48,28 @@ public class LoaiTourServiceImpl implements LoaiTourService {
         }
     }
 
+    @Override
+    public LoaiTourDTO findById(Long maLoaiTour) {
+        LoaiTour lt = loaiTourRepository.findById(maLoaiTour)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy loại tour có mã: " + maLoaiTour));
+        return toDTO(lt);
+    }
+
+    @Override
+    public LoaiTourDTO findByTenLoai(String tenLoai) {
+        if (tenLoai == null || tenLoai.isBlank()) {
+            throw new NotFoundException("Tên loại tour không hợp lệ");
+        }
+        String keyword = tenLoai.trim().toLowerCase();
+        LoaiTour lt = loaiTourRepository.findAll()
+                .stream()
+                .filter(item -> item.getTenLoai() != null && item.getTenLoai().trim().toLowerCase().equals(keyword))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy loại tour: " + tenLoai));
+        return toDTO(lt);
+    }
+    private LoaiTourDTO toDTO(LoaiTour lt) {
+        return new LoaiTourDTO(lt.getMaLoaiTour(), lt.getTenLoai(), lt.getMoTa());
+    }
+
 }

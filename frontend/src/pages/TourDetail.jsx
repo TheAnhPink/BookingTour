@@ -33,6 +33,21 @@ const MUC_DO_MO_TA = {
   5: 'rất cao, phù hợp với du khách có sức bền tốt và yêu thích vận động mạnh.',
 };
 
+const LOAI_TOUR_ROUTES = {
+  'tour trong nước': '/loai-tour/tour-trong-nuoc',
+  'tour quốc tế': '/loai-tour/tour-quoc-te',
+  'tour nghỉ dưỡng': '/loai-tour/tour-nghi-duong',
+  'tour mạo hiểm': '/loai-tour/tour-mao-hiem',
+  'tour văn hóa - di sản': '/loai-tour/tour-van-hoa-di-san',
+  'tour sinh thái - khám phá': '/loai-tour/tour-sinh-thai-kham-pha',
+  'tour hành hương - tâm linh': '/loai-tour/tour-hanh-huong-tam-linh',
+};
+
+const getLoaiTourLink = (tenLoai) => {
+  const key = (tenLoai || '').trim().toLowerCase();
+  return LOAI_TOUR_ROUTES[key] || '/loai-tour/tour-trong-nuoc';
+};
+
 export default function TourDetail() {
   const params = useParams();
   const maTour = params.maTour || params.id;
@@ -160,6 +175,8 @@ export default function TourDetail() {
 
   const khachSanDauTien = dsLich.length > 0 ? dsLich[0].tenKhachSan : null;
   const hangSao = dsLich.length > 0 ? dsLich[0].hangSaoKhachSan : null;
+  const tenLoaiHienTai = tour.tenLoaiTour || tour.loaiTour?.tenLoai || 'Khám phá';
+  const loaiTourUrl = getLoaiTourLink(tenLoaiHienTai);
 
   const avgRating =
     reviews.length > 0
@@ -230,7 +247,7 @@ export default function TourDetail() {
             </div>
 
             <h1 className="tdc-hero-title">{tour.tenTour}</h1>
-            <p className="tdc-hero-location">📍 {tour.diemDen}</p>
+            <p className="tdc-hero-location">{tour.diemDen}</p>
 
             <div className="tdc-hero-actions">
               <button
@@ -285,12 +302,14 @@ export default function TourDetail() {
             <span className="tdc-quick-label">BỮA ĂN</span>
             <strong className="tdc-quick-val">Theo chương trình</strong>
           </div>
-          <div className="tdc-quick-cell">
+          <Link
+            to={loaiTourUrl}
+            className="tdc-quick-cell"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+          >
             <span className="tdc-quick-label">PHONG CÁCH TOUR</span>
-            <strong className="tdc-quick-val">
-              {tour.tenLoaiTour || 'Khám phá'}
-            </strong>
-          </div>
+            <strong className="tdc-quick-val">{tenLoaiHienTai}</strong>
+          </Link>
         </div>
       </div>
 
@@ -521,8 +540,6 @@ export default function TourDetail() {
             </table>
           </div>
         </section>
-
-        
 
         {/* 11. ĐÁNH GIÁ TỪ DU KHÁCH */}
         <section id="tdc-reviews" className="tdc-section">

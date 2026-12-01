@@ -17,6 +17,15 @@ import AccountPage from './pages/AccountPage';
 import PaymentQrPage from './pages/PaymentQrPage';
 import Insight from './pages/Insight';
 
+// Pages (7 Loại Tour - /loai-tour/...)
+import TourTrongNuocPage from './pages/tour-style/TourTrongNuocPage';
+import TourQuocTePage from './pages/tour-style/TourQuocTePage';
+import TourNghiDuongPage from './pages/tour-style/TourNghiDuongPage';
+import TourMaoHiemPage from './pages/tour-style/TourMaoHiemPage';
+import TourVanHoaDiSanPage from './pages/tour-style/TourVanHoaDiSanPage';
+import TourSinhThaiKhamPhaPage from './pages/tour-style/TourSinhThaiKhamPhaPage';
+import TourHanhHuongTamLinhPage from './pages/tour-style/TourHanhHuongTamLinhPage';
+
 // Pages (Travel Styles)
 import ClassicTours from './pages/travelStyle/ClassicTours';
 import SpotlightTours from './pages/travelStyle/SpotlightTours';
@@ -77,6 +86,15 @@ export default function App() {
                         <Route path="/cart" element={<CartPage />} />
                         <Route path="/account" element={<AccountPage />} />
                         <Route path="/payment/:maDonHang" element={<PaymentQrPage />} />
+
+                        {/* 7 TRANG LOẠI TOUR */}
+                        <Route path="/loai-tour/tour-trong-nuoc" element={<TourTrongNuocPage />} />
+                        <Route path="/loai-tour/tour-quoc-te" element={<TourQuocTePage />} />
+                        <Route path="/loai-tour/tour-nghi-duong" element={<TourNghiDuongPage />} />
+                        <Route path="/loai-tour/tour-mao-hiem" element={<TourMaoHiemPage />} />
+                        <Route path="/loai-tour/tour-van-hoa-di-san" element={<TourVanHoaDiSanPage />} />
+                        <Route path="/loai-tour/tour-sinh-thai-kham-pha" element={<TourSinhThaiKhamPhaPage />} />
+                        <Route path="/loai-tour/tour-hanh-huong-tam-linh" element={<TourHanhHuongTamLinhPage />} />
 
                         <Route path="/travel-styles/classic-tours" element={<ClassicTours />} />
                         <Route path="/travel-styles/spotlight-tours" element={<SpotlightTours />} />

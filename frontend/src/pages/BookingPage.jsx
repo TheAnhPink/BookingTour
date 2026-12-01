@@ -17,57 +17,38 @@ const EXTRA_FEES = {
     flexibleAir: 500000
 };
 
-function createPassenger(type, index, defaults = {}) {
-    const labelMap = {
-        NGUOI_LON: `Người lớn ${index}`,
-        TRE_EM: `Trẻ em ${index}`,
-        EM_BE: `Em bé ${index}`
-    };
-    const birthMap = {
-        NGUOI_LON: '1992-01-01',
-        TRE_EM: '2016-01-01',
-        EM_BE: '2024-01-01'
-    };
+const PASSENGER_DEFAULTS = {
+    NGUOI_LON: { label: 'Người lớn', birthDate: '1992-01-01' },
+    TRE_EM: { label: 'Trẻ em', birthDate: '2016-01-01' },
+    EM_BE: { label: 'Em bé', birthDate: '2024-01-01' }
+};
 
+function createPassenger(type, index, overrides = {}) {
+    const cfg = PASSENGER_DEFAULTS[type];
     return {
-        hoTen: defaults.hoTen ?? labelMap[type],
+        hoTen: overrides.hoTen ?? `${cfg.label} ${index}`,
         loaiHanhKhach: type,
-        ngaySinh: defaults.ngaySinh ?? birthMap[type],
-        gioiTinh: defaults.gioiTinh ?? 'Nam',
-        cccdHoChieu: defaults.cccdHoChieu ?? ''
+        ngaySinh: overrides.ngaySinh ?? cfg.birthDate,
+        gioiTinh: overrides.gioiTinh ?? 'Nam',
+        cccdHoChieu: overrides.cccdHoChieu ?? ''
     };
 }
 
-function syncPassengerList(currentList, adults, children, babies, leadInfo) {
-    const byType = {
-        NGUOI_LON: currentList.filter(p => p.loaiHanhKhach === 'NGUOI_LON'),
-        TRE_EM: currentList.filter(p => p.loaiHanhKhach === 'TRE_EM'),
-        EM_BE: currentList.filter(p => p.loaiHanhKhach === 'EM_BE')
-    };
-
-    const nextAdults = Array.from({ length: adults }, (_, idx) => {
-        const existing = byType.NGUOI_LON[idx];
-        if (idx === 0) {
+function resizeByType(list, count, type, leadOverrides = null) {
+    const filtered = list.filter(p => p.loaiHanhKhach === type);
+    return Array.from({ length: count }, (_, idx) => {
+        const existing = filtered[idx];
+        if (idx === 0 && leadOverrides) {
             return {
-                hoTen: leadInfo.fullName || existing?.hoTen || 'Người lớn 1',
-                loaiHanhKhach: 'NGUOI_LON',
-                ngaySinh: leadInfo.birthDate || existing?.ngaySinh || '1992-01-01',
-                gioiTinh: leadInfo.gender || existing?.gioiTinh || 'Nam',
-                cccdHoChieu: leadInfo.cccd || existing?.cccdHoChieu || ''
+                hoTen: leadOverrides.hoTen || existing?.hoTen || `${PASSENGER_DEFAULTS[type].label} 1`,
+                loaiHanhKhach: type,
+                ngaySinh: leadOverrides.ngaySinh || existing?.ngaySinh || PASSENGER_DEFAULTS[type].birthDate,
+                gioiTinh: leadOverrides.gioiTinh || existing?.gioiTinh || 'Nam',
+                cccdHoChieu: leadOverrides.cccdHoChieu ?? existing?.cccdHoChieu ?? ''
             };
         }
-        return existing || createPassenger('NGUOI_LON', idx + 1);
+        return existing || createPassenger(type, idx + 1);
     });
-
-    const nextChildren = Array.from({ length: children }, (_, idx) =>
-        byType.TRE_EM[idx] || createPassenger('TRE_EM', idx + 1)
-    );
-
-    const nextBabies = Array.from({ length: babies }, (_, idx) =>
-        byType.EM_BE[idx] || createPassenger('EM_BE', idx + 1)
-    );
-
-    return [...nextAdults, ...nextChildren, ...nextBabies];
 }
 
 export default function BookingPage() {
@@ -81,6 +62,7 @@ export default function BookingPage() {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
+    const [formError, setFormError] = useState('');
     const [activeStep, setActiveStep] = useState(1);
 
     const [bookingData, setBookingData] = useState({
@@ -89,23 +71,17 @@ export default function BookingPage() {
         adults: 1,
         children: 0,
         babies: 0,
-        extensions: false,
         protectionPlan: false,
         flexibleAir: false,
         firstName: '',
         lastName: '',
         email: '',
         phone: '',
-        cccd: '',
-        birthDate: '1992-01-01',
-        gender: 'Nam',
         paymentMethod: 'CHUYEN_KHOAN',
         promoCode: ''
     });
 
-    const [passengers, setPassengers] = useState(() => [
-        createPassenger('NGUOI_LON', 1)
-    ]);
+    const [passengers, setPassengers] = useState(() => [createPassenger('NGUOI_LON', 1)]);
 
     useEffect(() => {
         if (!maLichKH) {
@@ -118,7 +94,8 @@ export default function BookingPage() {
         setLoading(true);
         setError(null);
 
-        axiosClient.get(`/tour/${maTour}`)
+        axiosClient
+            .get(`/tour/${maTour}`)
             .then(res => {
                 if (!active) return;
                 const data = res.data;
@@ -144,32 +121,23 @@ export default function BookingPage() {
         };
     }, [maTour, maLichKH]);
 
+    // Chỉ đổi kích thước mảng hành khách khi số lượng từng loại thay đổi
+    useEffect(() => {
+        setPassengers(prev => [
+            ...resizeByType(prev, bookingData.adults, 'NGUOI_LON'),
+            ...resizeByType(prev, bookingData.children, 'TRE_EM'),
+            ...resizeByType(prev, bookingData.babies, 'EM_BE')
+        ]);
+    }, [bookingData.adults, bookingData.children, bookingData.babies]);
+
+    // Đồng bộ tên người đặt chính vào hành khách #1 nếu đang dùng tên mặc định
     useEffect(() => {
         const fullName = `${bookingData.lastName.trim()} ${bookingData.firstName.trim()}`.trim();
+        if (!fullName) return;
         setPassengers(prev =>
-            syncPassengerList(
-                prev,
-                bookingData.adults,
-                bookingData.children,
-                bookingData.babies,
-                {
-                    fullName,
-                    birthDate: bookingData.birthDate,
-                    gender: bookingData.gender,
-                    cccd: bookingData.cccd
-                }
-            )
+            prev.map((p, idx) => (idx === 0 ? { ...p, hoTen: fullName } : p))
         );
-    }, [
-        bookingData.adults,
-        bookingData.children,
-        bookingData.babies,
-        bookingData.firstName,
-        bookingData.lastName,
-        bookingData.birthDate,
-        bookingData.gender,
-        bookingData.cccd
-    ]);
+    }, [bookingData.firstName, bookingData.lastName]);
 
     const maxSeats = lichKH?.soChoConLai ?? 0;
     const totalGuests = bookingData.adults + bookingData.children + bookingData.babies;
@@ -196,13 +164,14 @@ export default function BookingPage() {
 
     const handleFieldChange = (e) => {
         const { name, value, type, checked } = e.target;
+        setFormError('');
 
         if (type === 'checkbox') {
             setBookingData(prev => ({ ...prev, [name]: checked }));
             return;
         }
 
-        if (name === 'rooms' || name === 'adults' || name === 'children' || name === 'babies') {
+        if (['rooms', 'adults', 'children', 'babies'].includes(name)) {
             const minAllowed = name === 'rooms' || name === 'adults' ? 1 : 0;
             let parsed = Math.max(minAllowed, parseInt(value, 10) || minAllowed);
 
@@ -211,8 +180,7 @@ export default function BookingPage() {
                     (name === 'adults' ? 0 : bookingData.adults) +
                     (name === 'children' ? 0 : bookingData.children) +
                     (name === 'babies' ? 0 : bookingData.babies);
-                const maxForField = Math.max(minAllowed, maxSeats - otherSum);
-                parsed = Math.min(parsed, maxForField);
+                parsed = Math.min(parsed, Math.max(minAllowed, maxSeats - otherSum));
             }
 
             setBookingData(prev => ({ ...prev, [name]: parsed }));
@@ -223,37 +191,27 @@ export default function BookingPage() {
     };
 
     const handlePassengerChange = (index, field, value) => {
+        setFormError('');
         setPassengers(prev =>
             prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
         );
-
-        if (index === 0) {
-            if (field === 'ngaySinh') {
-                setBookingData(prev => ({ ...prev, birthDate: value }));
-            } else if (field === 'gioiTinh') {
-                setBookingData(prev => ({ ...prev, gender: value }));
-            } else if (field === 'cccdHoChieu') {
-                setBookingData(prev => ({ ...prev, cccd: value }));
-            }
-        }
     };
 
     const validateBooking = () => {
         if (maxSeats <= 0 || totalGuests > maxSeats) {
-            alert('Tổng số hành khách vượt quá số chỗ trống của lịch khởi hành.');
+            setFormError('Tổng số hành khách vượt quá số chỗ trống của lịch khởi hành.');
             setActiveStep(1);
             return false;
         }
 
         if (!bookingData.lastName.trim() || !bookingData.firstName.trim() || !bookingData.phone.trim()) {
-            alert('Vui lòng nhập đầy đủ Họ, Tên và Số điện thoại của người đặt chính.');
+            setFormError('Vui lòng nhập đầy đủ Họ, Tên và Số điện thoại của người đặt chính.');
             setActiveStep(4);
             return false;
         }
 
-        const missingName = passengers.some(p => !p.hoTen.trim() || !p.ngaySinh);
-        if (missingName) {
-            alert('Vui lòng kiểm tra Họ tên và Ngày sinh của tất cả hành khách.');
+        if (passengers.some(p => !p.hoTen.trim() || !p.ngaySinh)) {
+            setFormError('Vui lòng kiểm tra Họ tên và Ngày sinh của tất cả hành khách.');
             setActiveStep(4);
             return false;
         }
@@ -264,17 +222,7 @@ export default function BookingPage() {
     const handleSubmitBooking = async () => {
         if (!validateBooking() || submitting) return;
 
-        const rawPromo = bookingData.promoCode.trim();
-        const numericPromo = rawPromo ? Number(rawPromo) : null;
-
-        const formattedPassengers = passengers.map((p, index) => ({
-            hoTen: p.hoTen.trim(),
-            loaiHanhKhach: p.loaiHanhKhach,
-            ngaySinh: p.ngaySinh,
-            gioiTinh: p.gioiTinh || 'Nam',
-            cccdHoChieu: p.cccdHoChieu.trim() || (index === 0 ? 'Chưa cung cấp' : '')
-        }));
-
+        const numericPromo = Number(bookingData.promoCode.trim());
         const validMethods = ['CHUYEN_KHOAN', 'VNPAY', 'MOMO', 'ZALOPAY'];
         const apiPaymentMethod = validMethods.includes(bookingData.paymentMethod)
             ? bookingData.paymentMethod
@@ -282,7 +230,13 @@ export default function BookingPage() {
 
         const payload = {
             maLichKH: Number(maLichKH),
-            danhSachHanhKhach: formattedPassengers,
+            danhSachHanhKhach: passengers.map((p, index) => ({
+                hoTen: p.hoTen.trim(),
+                loaiHanhKhach: p.loaiHanhKhach,
+                ngaySinh: p.ngaySinh,
+                gioiTinh: p.gioiTinh || 'Nam',
+                cccdHoChieu: p.cccdHoChieu.trim() || (index === 0 ? 'Chưa cung cấp' : '')
+            })),
             maKhuyenMai: Number.isInteger(numericPromo) && numericPromo > 0 ? numericPromo : null,
             ghiChu: `Phòng: ${bookingData.rooms} (${bookingData.roomType}) | SĐT: ${bookingData.phone.trim()} | Email: ${bookingData.email.trim()}`,
             phuongThucThanhToan: apiPaymentMethod
@@ -290,6 +244,7 @@ export default function BookingPage() {
 
         try {
             setSubmitting(true);
+            setFormError('');
             const res = await bookingApi.datTour(payload);
             const order = res.data;
             navigate(`/payment/${order.maDonHang}?method=${apiPaymentMethod}`);
@@ -302,7 +257,7 @@ export default function BookingPage() {
                       data?.error ||
                       (data ? JSON.stringify(data) : err.message) ||
                       'Không thể hoàn tất đặt tour. Vui lòng thử lại.';
-            alert(`Lỗi: ${message}`);
+            setFormError(`Lỗi: ${message}`);
         } finally {
             setSubmitting(false);
         }
@@ -324,6 +279,7 @@ export default function BookingPage() {
     }
 
     const departureDateText = new Date(lichKH.ngayKhoiHanh).toLocaleDateString('vi-VN');
+    const contactFullName = `${bookingData.lastName} ${bookingData.firstName}`.trim();
 
     return (
         <div className="booking-page">
@@ -353,6 +309,12 @@ export default function BookingPage() {
                             </button>
                         ))}
                     </nav>
+
+                    {formError && (
+                        <div className="booking-alert-error" role="alert">
+                            {formError}
+                        </div>
+                    )}
 
                     <div className="booking-step-content">
                         {activeStep === 1 && (
@@ -449,21 +411,8 @@ export default function BookingPage() {
                             <section className="step-section">
                                 <h2>2. Tour Customizations</h2>
                                 <p className="step-desc">
-                                    Tùy chỉnh hành trình trước hoặc sau tour theo nhu cầu nghỉ dưỡng của bạn.
+                                    Hành trình đã được tối ưu sẵn theo lịch trình chuẩn. Bạn có thể chuyển sang bước tiếp theo để chọn chuyến bay, gói bảo vệ hoặc nhập thông tin khách.
                                 </p>
-
-                                <label className="custom-option">
-                                    <input
-                                        type="checkbox"
-                                        name="extensions"
-                                        checked={bookingData.extensions}
-                                        onChange={handleFieldChange}
-                                    />
-                                    <div>
-                                        <strong>Pre and Post Extensions</strong>
-                                        <p>Ghi nhận yêu cầu ở thêm đêm trước hoặc sau lịch trình tour chính.</p>
-                                    </div>
-                                </label>
                             </section>
                         )}
 
@@ -566,11 +515,7 @@ export default function BookingPage() {
                                             <div className="passenger-card__header">
                                                 <strong>Hành khách #{idx + 1}</strong>
                                                 <span className="passenger-badge">
-                                                    {passenger.loaiHanhKhach === 'NGUOI_LON'
-                                                        ? 'Người lớn'
-                                                        : passenger.loaiHanhKhach === 'TRE_EM'
-                                                            ? 'Trẻ em'
-                                                            : 'Em bé'}
+                                                    {PASSENGER_DEFAULTS[passenger.loaiHanhKhach].label}
                                                 </span>
                                             </div>
 
@@ -645,7 +590,7 @@ export default function BookingPage() {
                                     <div className="review-row">
                                         <span>Người liên hệ:</span>
                                         <span>
-                                            {`${bookingData.lastName} ${bookingData.firstName}`.trim() || 'Chưa nhập'} ({bookingData.phone || 'Chưa có SĐT'})
+                                            {contactFullName || 'Chưa nhập'} ({bookingData.phone || 'Chưa có SĐT'})
                                         </span>
                                     </div>
                                     <div className="review-row total">

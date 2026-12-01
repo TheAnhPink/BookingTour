@@ -9,5 +9,7 @@ public interface LoaiTourService {
     List<LoaiTourDTO> findAll();
     LoaiTour save(LoaiTour ltMoi);
     boolean delete(Long maLoaiTour);
+    LoaiTourDTO findById(Long maLoaiTour);
+    LoaiTourDTO findByTenLoai(String tenLoai);
 
 }

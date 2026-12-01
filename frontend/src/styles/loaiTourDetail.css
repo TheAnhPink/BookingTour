@@ -1,0 +1,270 @@
+/* ==========================================
+   TRANG CHI TIẾT LOẠI TOUR (CHUẨN COLLETTE)
+   ========================================== */
+
+.loai-tour-page {
+    background: #fff;
+    color: #1a2b3c;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* --- BANNER KHUYẾN MÃI --- */
+.promo-banner {
+    background: #005a8c;
+    color: #fff;
+    text-align: center;
+    padding: 12px;
+}
+.promo-banner p {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+.promo-banner span {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+/* --- HERO SECTION --- */
+.dest-hero {
+    position: relative;
+    height: 60vh;
+    min-height: 500px;
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: flex-end;
+}
+.dest-hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, transparent 100%);
+}
+.dest-hero-content {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px 60px;
+    color: #fff;
+}
+.dest-hero-content h1 {
+    font-size: 3.5rem;
+    margin-bottom: 10px;
+    font-family: 'Playfair Display', serif;
+}
+.dest-hero-content h3 {
+    font-size: 1.4rem;
+    font-weight: 400;
+    margin-bottom: 20px;
+}
+.dest-hero-content p {
+    font-size: 1.1rem;
+    max-width: 800px;
+    line-height: 1.6;
+}
+
+/* --- CONTAINER CHUNG --- */
+.collette-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+/* --- SECTION: KNOW BEFORE YOU GO --- */
+.know-before-section {
+    padding: 80px 0;
+}
+.know-before-section h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 50px;
+}
+.know-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 40px;
+}
+.know-grid h4 {
+    font-size: 1.3rem;
+    margin-bottom: 15px;
+}
+.know-grid p {
+    line-height: 1.8;
+    color: #555;
+}
+
+/* --- SECTION: EXPERTLY PLANNED (NỀN TỐI) --- */
+.expert-section {
+    background: #1a2b3c;
+    color: #fff;
+    padding: 80px 0;
+}
+.expert-section h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 15px;
+}
+.expert-section .subtitle {
+    text-align: center;
+    font-size: 1.1rem;
+    margin-bottom: 60px;
+    color: #ccc;
+}
+.expert-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+    gap: 50px;
+}
+.expert-card h3 {
+    font-size: 1.4rem;
+    color: #f4b400;
+    margin-bottom: 5px;
+}
+.expert-card span {
+    font-size: 0.9rem;
+    color: #aaa;
+    display: block;
+    margin-bottom: 15px;
+}
+.expert-card p {
+    line-height: 1.7;
+    font-size: 0.95rem;
+}
+
+/* --- SECTION: REVIEWS --- */
+.reviews-section {
+    padding: 80px 0;
+}
+.reviews-section h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 10px;
+}
+.reviews-section .subtitle {
+    text-align: center;
+    color: #666;
+    margin-bottom: 50px;
+}
+.reviews-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 30px;
+}
+.review-box {
+    background: #fcfcfc;
+    padding: 30px;
+    border-radius: 12px;
+    border: 1px solid #eaeaea;
+}
+.review-stars {
+    color: #f4b400;
+    margin-bottom: 15px;
+    font-size: 1.2rem;
+}
+.review-text {
+    font-style: italic;
+    line-height: 1.7;
+    color: #444;
+    margin-bottom: 20px;
+    font-size: 1.05rem;
+}
+.review-author {
+    display: flex;
+    flex-direction: column;
+}
+.review-author strong {
+    color: #1a2b3c;
+}
+.review-author span {
+    font-size: 0.9rem;
+    color: #888;
+}
+
+/* --- SECTION: DANH SÁCH TOUR --- */
+.tours-section {
+    background: #f8f9fa;
+    padding: 80px 0;
+}
+.tours-section h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 50px;
+}
+.tours-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 30px;
+}
+.tour-card-box {
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+}
+.tour-card-box img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+}
+.tour-card-content {
+    padding: 25px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.tour-card-content h3 {
+    font-size: 1.2rem;
+    color: #1a2b3c;
+    margin-bottom: 10px;
+    line-height: 1.4;
+}
+.tour-card-content p {
+    color: #666;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+    flex: 1;
+}
+.tour-card-link {
+    color: #005a8c;
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 2px solid #005a8c;
+    align-self: flex-start;
+    padding-bottom: 2px;
+}
+
+/* --- SECTION: FAQS --- */
+.faq-section {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 80px 20px 100px;
+}
+.faq-section h2 {
+    font-size: 2.5rem;
+    text-align: center;
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 50px;
+}
+.faq-item {
+    margin-bottom: 25px;
+    border-bottom: 1px solid #eaeaea;
+    padding-bottom: 25px;
+}
+.faq-item h4 {
+    font-size: 1.15rem;
+    margin-bottom: 12px;
+    font-weight: 600;
+}
+.faq-item p {
+    color: #555;
+    line-height: 1.7;
+    font-size: 1rem;
+}

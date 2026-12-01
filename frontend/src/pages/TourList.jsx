@@ -10,6 +10,10 @@ const SOFT_BANNER_IMAGES = [
   'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1800&q=80',
 ];
 
+function getTourStyleName(tour) {
+  return (tour?.tenLoaiTour || tour?.loaiTour || tour?.tenLoai || '').trim();
+}
+
 function extractDaysFromTour(tour) {
   if (typeof tour?.soNgay === 'number' && !Number.isNaN(tour.soNgay)) {
     return tour.soNgay;
@@ -21,10 +25,10 @@ function extractDaysFromTour(tour) {
 export default function TourList() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const currentPage = parseInt(searchParams.get('trang') || '0', 10);
+  const currentPage = Math.max(0, parseInt(searchParams.get('trang') || '0', 10) || 0);
   const destinationParam = searchParams.get('destination') || '';
   const tenTimParam = searchParams.get('tenTim') || '';
-  const styleParam = searchParams.get('loaiTour') || '';
+  const styleParam = (searchParams.get('loaiTour') || '').trim();
   const durationParam = searchParams.get('thoiLuong') || '';
   const giaMinParam = searchParams.get('giaMin') || '';
   const giaMaxParam = searchParams.get('giaMax') || '';
@@ -45,8 +49,9 @@ export default function TourList() {
   const [bannerImage, setBannerImage] = useState(SOFT_BANNER_IMAGES[0]);
 
   const pageSize = 9;
+  const hasClientFacetFilter = Boolean(styleParam || durationParam);
 
-  // Chọn ngẫu nhiên ảnh nền nhẹ cho banner mỗi khi đổi trang/bộ lọc
+  // Chọn ngẫu nhiên ảnh nền nhẹ cho banner (không đổi khi chỉ tick Phong cách tour)
   useEffect(() => {
     const candidates = [
       ...allToursForFacets.map((t) => t.hinhAnhChinh).filter(Boolean),
@@ -56,12 +61,12 @@ export default function TourList() {
       const randomIndex = Math.floor(Math.random() * candidates.length);
       setBannerImage(candidates[randomIndex]);
     }
-  }, [allToursForFacets, currentPage, effectiveSearchText, styleParam]);
+  }, [allToursForFacets, currentPage, effectiveSearchText]);
 
-  // Lấy mẫu tour để sinh facet bộ lọc theo dữ liệu DB
+  // Lấy danh sách tour để sinh facet & hỗ trợ lọc chuẩn khi chọn Phong cách tour / Thời lượng
   useEffect(() => {
     tourApi
-      .getTours({ trang: 0, size: 200 })
+      .getTours({ trang: 0, size: 500 })
       .then((res) => {
         const data = res?.data || {};
         const content = Array.isArray(data.content)
@@ -76,8 +81,13 @@ export default function TourList() {
       });
   }, []);
 
-  // Gọi API lấy tour theo trang & bộ lọc
+  // Gọi API lấy tour theo trang & bộ lọc phía server
   useEffect(() => {
+    if (hasClientFacetFilter && allToursForFacets.length > 0) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     tourApi
       .getTours({
@@ -108,7 +118,14 @@ export default function TourList() {
         setTotalElements(0);
         setLoading(false);
       });
-  }, [currentPage, effectiveSearchText, giaMinParam, giaMaxParam]);
+  }, [
+    currentPage,
+    effectiveSearchText,
+    giaMinParam,
+    giaMaxParam,
+    hasClientFacetFilter,
+    allToursForFacets.length,
+  ]);
 
   const destinationFacets = useMemo(() => {
     const counts = new Map();
@@ -125,7 +142,7 @@ export default function TourList() {
   const styleFacets = useMemo(() => {
     const counts = new Map();
     allToursForFacets.forEach((t) => {
-      const style = (t.tenLoaiTour || '').trim();
+      const style = getTourStyleName(t);
       if (!style) return;
       counts.set(style, (counts.get(style) || 0) + 1);
     });
@@ -152,34 +169,95 @@ export default function TourList() {
     ].filter((item) => item.count > 0);
   }, [allToursForFacets]);
 
-  const filteredAndSortedTours = useMemo(() => {
+  const { displayedTours, effectiveTotalElements, effectiveTotalPages } = useMemo(() => {
+    if (hasClientFacetFilter) {
+      let pool = [...allToursForFacets];
+
+      if (effectiveSearchText) {
+        const q = effectiveSearchText.toLowerCase();
+        pool = pool.filter(
+          (t) =>
+            (t.tenTour || '').toLowerCase().includes(q) ||
+            (t.diemDen || '').toLowerCase().includes(q)
+        );
+      }
+
+      if (giaMinParam) {
+        const minVal = Number(giaMinParam);
+        if (!Number.isNaN(minVal)) {
+          pool = pool.filter((t) => Number(t.giaNguoiLon ?? 0) >= minVal);
+        }
+      }
+
+      if (giaMaxParam) {
+        const maxVal = Number(giaMaxParam);
+        if (!Number.isNaN(maxVal)) {
+          pool = pool.filter((t) => Number(t.giaNguoiLon ?? 0) <= maxVal);
+        }
+      }
+
+      if (styleParam) {
+        const targetStyle = styleParam.toLowerCase();
+        pool = pool.filter(
+          (t) => getTourStyleName(t).toLowerCase() === targetStyle
+        );
+      }
+
+      if (durationParam) {
+        pool = pool.filter((t) => {
+          const days = extractDaysFromTour(t);
+          if (days == null) return false;
+          if (durationParam === 'under7') return days < 7;
+          if (durationParam === '7-10') return days >= 7 && days <= 10;
+          if (durationParam === 'over10') return days > 10;
+          return true;
+        });
+      }
+
+      if (sortBy === 'priceAsc') {
+        pool.sort((a, b) => (a.giaNguoiLon ?? 0) - (b.giaNguoiLon ?? 0));
+      } else if (sortBy === 'priceDesc') {
+        pool.sort((a, b) => (b.giaNguoiLon ?? 0) - (a.giaNguoiLon ?? 0));
+      }
+
+      const calcTotalPages = Math.ceil(pool.length / pageSize);
+      const safePage =
+        calcTotalPages > 0 ? Math.min(currentPage, calcTotalPages - 1) : 0;
+      const startIdx = safePage * pageSize;
+
+      return {
+        displayedTours: pool.slice(startIdx, startIdx + pageSize),
+        effectiveTotalElements: pool.length,
+        effectiveTotalPages: calcTotalPages,
+      };
+    }
+
     let list = [...tours];
-
-    if (styleParam) {
-      list = list.filter(
-        (t) => (t.tenLoaiTour || '').toLowerCase() === styleParam.toLowerCase()
-      );
-    }
-
-    if (durationParam) {
-      list = list.filter((t) => {
-        const days = extractDaysFromTour(t);
-        if (days == null) return false;
-        if (durationParam === 'under7') return days < 7;
-        if (durationParam === '7-10') return days >= 7 && days <= 10;
-        if (durationParam === 'over10') return days > 10;
-        return true;
-      });
-    }
-
     if (sortBy === 'priceAsc') {
       list.sort((a, b) => (a.giaNguoiLon ?? 0) - (b.giaNguoiLon ?? 0));
     } else if (sortBy === 'priceDesc') {
       list.sort((a, b) => (b.giaNguoiLon ?? 0) - (a.giaNguoiLon ?? 0));
     }
 
-    return list;
-  }, [tours, styleParam, durationParam, sortBy]);
+    return {
+      displayedTours: list,
+      effectiveTotalElements: totalElements,
+      effectiveTotalPages: totalPages,
+    };
+  }, [
+    hasClientFacetFilter,
+    allToursForFacets,
+    effectiveSearchText,
+    giaMinParam,
+    giaMaxParam,
+    styleParam,
+    durationParam,
+    sortBy,
+    currentPage,
+    tours,
+    totalElements,
+    totalPages,
+  ]);
 
   const hasActiveFilters = Boolean(
     effectiveSearchText || styleParam || durationParam || giaMinParam || giaMaxParam
@@ -190,7 +268,7 @@ export default function TourList() {
   };
 
   const handlePageChange = (pageIndex) => {
-    if (pageIndex < 0 || pageIndex >= totalPages) return;
+    if (pageIndex < 0 || pageIndex >= effectiveTotalPages) return;
     const newParams = new URLSearchParams(searchParams);
     newParams.set('trang', String(pageIndex));
     setSearchParams(newParams);
@@ -241,16 +319,15 @@ export default function TourList() {
     setSearchParams(newParams);
   };
 
-  const displayTotal =
-    styleParam || durationParam ? filteredAndSortedTours.length : totalElements;
-  const rangeStart = displayTotal === 0 ? 0 : currentPage * pageSize + 1;
+  const rangeStart =
+    effectiveTotalElements === 0 ? 0 : currentPage * pageSize + 1;
   const rangeEnd =
-    displayTotal === 0
+    effectiveTotalElements === 0
       ? 0
-      : Math.min(displayTotal, currentPage * pageSize + filteredAndSortedTours.length);
+      : Math.min(effectiveTotalElements, currentPage * pageSize + displayedTours.length);
 
   const renderPaginationButtons = () => {
-    if (totalPages <= 1) return null;
+    if (effectiveTotalPages <= 1) return null;
 
     const pages = [];
     const delta = 1;
@@ -262,17 +339,17 @@ export default function TourList() {
     }
 
     const start = Math.max(1, currentPage - delta);
-    const end = Math.min(totalPages - 2, currentPage + delta);
+    const end = Math.min(effectiveTotalPages - 2, currentPage + delta);
     for (let i = start; i <= end; i++) {
       pages.push(i);
     }
 
-    if (currentPage + delta < totalPages - 2) {
+    if (currentPage + delta < effectiveTotalPages - 2) {
       pages.push('...');
     }
 
-    if (totalPages > 1) {
-      pages.push(totalPages - 1);
+    if (effectiveTotalPages > 1) {
+      pages.push(effectiveTotalPages - 1);
     }
 
     return pages.map((page, index) => {
@@ -308,7 +385,11 @@ export default function TourList() {
         <div className="fyt-soft-banner-scrim">
           <div className="container fyt-soft-banner-inner">
             <h1>
-              {effectiveSearchText ? `Tour theo: ${effectiveSearchText}` : 'Tìm Hành Trình Của Bạn'}
+              {effectiveSearchText
+                ? `Tour theo: ${effectiveSearchText}`
+                : styleParam
+                ? `Phong cách: ${styleParam}`
+                : 'Tìm Hành Trình Của Bạn'}
             </h1>
             <p>
               Lựa chọn nhẹ nhàng giữa những hành trình giàu cảm hứng, lịch trình rõ ràng và điểm đến đáng nhớ.
@@ -393,7 +474,9 @@ export default function TourList() {
 
           <div className="filter-group">
             <h4>Mức giá</h4>
-            <label className={`filter-option ${!giaMinParam && !giaMaxParam ? 'is-selected' : ''}`}>
+            <label
+              className={`filter-option ${!giaMinParam && !giaMaxParam ? 'is-selected' : ''}`}
+            >
               <span className="filter-option-left">
                 <input
                   type="radio"
@@ -404,7 +487,9 @@ export default function TourList() {
                 <span>Tất cả mức giá</span>
               </span>
             </label>
-            <label className={`filter-option ${giaMaxParam === '75000000' ? 'is-selected' : ''}`}>
+            <label
+              className={`filter-option ${giaMaxParam === '75000000' ? 'is-selected' : ''}`}
+            >
               <span className="filter-option-left">
                 <input
                   type="radio"
@@ -415,7 +500,9 @@ export default function TourList() {
                 <span>Dưới 75.000.000 đ</span>
               </span>
             </label>
-            <label className={`filter-option ${giaMinParam === '75000000' ? 'is-selected' : ''}`}>
+            <label
+              className={`filter-option ${giaMinParam === '75000000' ? 'is-selected' : ''}`}
+            >
               <span className="filter-option-left">
                 <input
                   type="radio"
@@ -460,8 +547,8 @@ export default function TourList() {
         <div className="tour-results">
           <div className="tour-toolbar fyt-toolbar-soft">
             <span>
-              Đang hiển thị <strong>{filteredAndSortedTours.length}</strong> /{' '}
-              <strong>{displayTotal}</strong> hành trình
+              Đang hiển thị <strong>{displayedTours.length}</strong> /{' '}
+              <strong>{effectiveTotalElements}</strong> hành trình
             </span>
             <div className="sort-box">
               <label htmlFor="tourSortSelect">Sắp xếp: </label>
@@ -479,60 +566,74 @@ export default function TourList() {
 
           {loading ? (
             <div className="loading-state">Đang tải danh sách hành trình...</div>
-          ) : filteredAndSortedTours.length === 0 ? (
-            <div className="loading-state">Chưa tìm thấy tour phù hợp với bộ lọc hiện tại.</div>
+          ) : displayedTours.length === 0 ? (
+            <div className="loading-state">
+              Chưa tìm thấy tour phù hợp với bộ lọc hiện tại.
+            </div>
           ) : (
             <div className="collette-tour-grid">
-              {filteredAndSortedTours.map((tour) => (
-                <article key={tour.maTour} className="collette-tour-card fyt-card-soft">
-                  <Link to={`/tour/${tour.maTour}`} className="collette-tour-media">
-                    <img
-                      src={tour.hinhAnhChinh || 'https://picsum.photos/600/400'}
-                      alt={tour.tenTour}
-                      loading="lazy"
-                    />
-                    {tour.tenLoaiTour && (
-                      <span className="collette-tour-tag">{tour.tenLoaiTour}</span>
-                    )}
-                  </Link>
+              {displayedTours.map((tour) => {
+                const tourStyle = getTourStyleName(tour);
+                return (
+                  <article
+                    key={tour.maTour}
+                    className="collette-tour-card fyt-card-soft"
+                  >
+                    <Link
+                      to={`/tour/${tour.maTour}`}
+                      className="collette-tour-media"
+                    >
+                      <img
+                        src={tour.hinhAnhChinh || 'https://picsum.photos/600/400'}
+                        alt={tour.tenTour}
+                        loading="lazy"
+                      />
+                      {tourStyle && (
+                        <span className="collette-tour-tag">{tourStyle}</span>
+                      )}
+                    </Link>
 
-                  <div className="collette-tour-body">
-                    <div className="collette-tour-dest">📍 {tour.diemDen}</div>
-                    <h3 className="collette-tour-name">
-                      <Link to={`/tour/${tour.maTour}`}>{tour.tenTour}</Link>
-                    </h3>
+                    <div className="collette-tour-body">
+                      <div className="collette-tour-dest">📍 {tour.diemDen}</div>
+                      <h3 className="collette-tour-name">
+                        <Link to={`/tour/${tour.maTour}`}>{tour.tenTour}</Link>
+                      </h3>
 
-                    <div className="collette-tour-meta">
-                      <span className="collette-stars">★★★★★</span>
-                      <span className="collette-rating-val">4.8</span>
-                      <span className="collette-rating-cnt">(120)</span>
-                    </div>
-
-                    <div className="collette-tour-footer">
-                      <div className="collette-price-block">
-                        <span className="collette-price-label">Giá từ</span>
-                        <strong className="collette-price-amount">
-                          {tour.giaNguoiLon?.toLocaleString('vi-VN')} đ
-                        </strong>
+                      <div className="collette-tour-meta">
+                        <span className="collette-stars">★★★★★</span>
+                        <span className="collette-rating-val">4.8</span>
+                        <span className="collette-rating-cnt">(120)</span>
                       </div>
-                      <Link to={`/tour/${tour.maTour}`} className="collette-btn-detail">
-                        Xem Chi Tiết
-                      </Link>
+
+                      <div className="collette-tour-footer">
+                        <div className="collette-price-block">
+                          <span className="collette-price-label">Giá từ</span>
+                          <strong className="collette-price-amount">
+                            {tour.giaNguoiLon?.toLocaleString('vi-VN')} đ
+                          </strong>
+                        </div>
+                        <Link
+                          to={`/tour/${tour.maTour}`}
+                          className="collette-btn-detail"
+                        >
+                          Xem Chi Tiết
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
 
           {/* PHÂN TRANG */}
-          {!loading && displayTotal > 0 && (
+          {!loading && effectiveTotalElements > 0 && (
             <div className="collette-pagination-wrap">
               <div className="collette-showing-text">
-                Hiển thị {rangeStart}–{rangeEnd} trên {displayTotal} tour
+                Hiển thị {rangeStart}–{rangeEnd} trên {effectiveTotalElements} tour
               </div>
 
-              {totalPages > 1 && (
+              {effectiveTotalPages > 1 && (
                 <nav className="collette-pagination-nav" aria-label="Phân trang">
                   <button
                     type="button"
@@ -549,7 +650,7 @@ export default function TourList() {
                   <button
                     type="button"
                     className="collette-page-arrow"
-                    disabled={currentPage >= totalPages - 1}
+                    disabled={currentPage >= effectiveTotalPages - 1}
                     onClick={() => handlePageChange(currentPage + 1)}
                     aria-label="Trang sau"
                   >

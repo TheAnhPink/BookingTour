@@ -510,10 +510,9 @@
     flex-direction: column;
     justify-content: flex-end;
     background: linear-gradient(
-        180deg,
-        rgba(16, 44, 64, 0.08) 0%,
-        rgba(16, 44, 64, 0.45) 55%,
-        rgba(16, 44, 64, 0.88) 100%
+        200deg,
+        rgba(244, 246, 247, 0.08) 0%,
+        
     );
     color: #ffffff;
 }
