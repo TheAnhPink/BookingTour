@@ -11,6 +11,7 @@ import {
   Image,
   ActivityIndicator,
   RefreshControl,
+  Platform,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +25,9 @@ const EMPTY_TOUR = {
   diemDen: '',
   thoiLuong: '',
   phuongTien: '',
+  tieuChuanLuuTru: '',
+  phongCach: '',
+  mucDoVanDong: '3',
   giaNguoiLon: '',
   giaTreEm: '',
   giaEmBe: '',
@@ -32,6 +36,8 @@ const EMPTY_TOUR = {
   maLoaiTour: '',
   trangThai: 'HOAT_DONG',
 };
+
+const layMaLoaiTour = (lt: any) => String(lt?.maLoai ?? lt?.maLoaiTour ?? '');
 
 const toNumOrNull = (val: string) => {
   if (!val || !val.trim()) return null;
@@ -63,6 +69,7 @@ export default function AdminTourScreen() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [dangTaiAnh, setDangTaiAnh] = useState(false);
 
   const { data, isLoading, isRefetching, isError, error, refetch } = useQuery({
     queryKey: ['rnAdminTours', { tenTim, trangThai, page }],
@@ -104,7 +111,7 @@ export default function AdminTourScreen() {
     setActiveTab('info');
     setForm({
       ...EMPTY_TOUR,
-      maLoaiTour: loaiTours[0]?.maLoaiTour ? String(loaiTours[0].maLoaiTour) : '',
+      maLoaiTour: loaiTours[0] ? layMaLoaiTour(loaiTours[0]) : '',
     });
     setFieldErrors({});
     setGeneralError('');
@@ -119,6 +126,9 @@ export default function AdminTourScreen() {
       diemDen: t.diemDen || '',
       thoiLuong: t.thoiLuong || '',
       phuongTien: t.phuongTien || '',
+      tieuChuanLuuTru: t.tieuChuanLuuTru || '',
+      phongCach: t.phongCach || '',
+      mucDoVanDong: t.mucDoVanDong != null ? String(t.mucDoVanDong) : '3',
       giaNguoiLon: t.giaNguoiLon != null ? String(t.giaNguoiLon) : '',
       giaTreEm: t.giaTreEm != null ? String(t.giaTreEm) : '',
       giaEmBe: t.giaEmBe != null ? String(t.giaEmBe) : '',
@@ -133,8 +143,59 @@ export default function AdminTourScreen() {
   };
 
   const handleField = (name: keyof typeof EMPTY_TOUR, value: string) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [name]: value };
+      // Tu dong tinh gia tre em (75%) va em be (25%) khi nhap gia nguoi lon
+      if (name === 'giaNguoiLon') {
+        const soTien = Number(value.replace(/[^0-9.]/g, ''));
+        if (soTien > 0) {
+          next.giaTreEm = String(Math.round(soTien * 0.75));
+          next.giaEmBe = String(Math.round(soTien * 0.25));
+        } else if (!value.trim()) {
+          next.giaTreEm = '';
+          next.giaEmBe = '';
+        }
+      }
+      return next;
+    });
     if (fieldErrors[name]) setFieldErrors((prev) => ({ ...prev, [name]: '' }));
+  };
+
+  const tuTinhGia = () => {
+    const giaNL = Number(form.giaNguoiLon.replace(/[^0-9.]/g, ''));
+    if (!giaNL || giaNL <= 0) return;
+    setForm((prev) => ({
+      ...prev,
+      giaTreEm: String(Math.round(giaNL * 0.75)),
+      giaEmBe: String(Math.round(giaNL * 0.25)),
+    }));
+  };
+
+  const chonVaTaiAnhLen = () => {
+    if (Platform.OS !== 'web') {
+      setGeneralError('Trên điện thoại bạn vui lòng dán trực tiếp link ảnh (https://...) vào ô bên dưới.');
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+    input.onchange = async (e: any) => {
+      const file = e?.target?.files?.[0];
+      if (!file) return;
+      try {
+        setDangTaiAnh(true);
+        setGeneralError('');
+        const res = await adminTourApi.uploadImage(file);
+        if (res?.url) {
+          handleField('hinhAnhChinh', res.url);
+        }
+      } catch (err) {
+        setGeneralError(parseAdminError(err, 'Không thể tải ảnh lên.').message);
+      } finally {
+        setDangTaiAnh(false);
+      }
+    };
+    input.click();
   };
 
   const handleSaveTour = async () => {
@@ -145,6 +206,9 @@ export default function AdminTourScreen() {
       diemDen: form.diemDen.trim(),
       thoiLuong: form.thoiLuong.trim(),
       phuongTien: form.phuongTien.trim(),
+      tieuChuanLuuTru: form.tieuChuanLuuTru.trim(),
+      phongCach: form.phongCach.trim(),
+      mucDoVanDong: toNumOrNull(form.mucDoVanDong) ?? 3,
       giaNguoiLon: toNumOrNull(form.giaNguoiLon),
       giaTreEm: toNumOrNull(form.giaTreEm),
       giaEmBe: toNumOrNull(form.giaEmBe),
@@ -211,7 +275,7 @@ export default function AdminTourScreen() {
         {[
           { key: '', label: 'Tất cả' },
           { key: 'HOAT_DONG', label: 'Đang mở bán' },
-          { key: 'TAM_DUNG', label: 'Tạm dừng' },
+          { key: 'TAM_NGUNG', label: 'Tạm ngưng' },
         ].map((f) => {
           const active = trangThai === f.key;
           return (
@@ -425,64 +489,157 @@ export default function AdminTourScreen() {
                 />
                 {fieldErrors.phuongTien ? <Text style={styles.errText}>{fieldErrors.phuongTien}</Text> : null}
 
-                <Text style={styles.label}>Giá người lớn (VNĐ) *</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                  <Text style={[styles.label, { marginTop: 0 }]}>Giá người lớn (VNĐ) *</Text>
+                  <TouchableOpacity onPress={tuTinhGia}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#2563eb' }}>
+                      Tự tính TE (75%) & EB (25%)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <TextInput
                   style={[styles.input, fieldErrors.giaNguoiLon && styles.inputErr]}
                   keyboardType="numeric"
+                  placeholder="Nhập giá người lớn, tự tính giá trẻ em & em bé"
                   value={form.giaNguoiLon}
-                  onChangeText={(v) => handleField('giaNguoiLon', v)}
+                  onChangeText={(v) => handleField('giaNguoiLon', v.replace(/[^0-9]/g, ''))}
                 />
                 {fieldErrors.giaNguoiLon ? <Text style={styles.errText}>{fieldErrors.giaNguoiLon}</Text> : null}
 
-                <Text style={styles.label}>Giá trẻ em (VNĐ) *</Text>
+                <Text style={styles.label}>Giá trẻ em (VNĐ — tự động 75%) *</Text>
                 <TextInput
                   style={[styles.input, fieldErrors.giaTreEm && styles.inputErr]}
                   keyboardType="numeric"
                   value={form.giaTreEm}
-                  onChangeText={(v) => handleField('giaTreEm', v)}
+                  onChangeText={(v) => handleField('giaTreEm', v.replace(/[^0-9]/g, ''))}
                 />
                 {fieldErrors.giaTreEm ? <Text style={styles.errText}>{fieldErrors.giaTreEm}</Text> : null}
 
-                <Text style={styles.label}>Giá em bé (VNĐ) *</Text>
+                <Text style={styles.label}>Giá em bé (VNĐ — tự động 25%) *</Text>
                 <TextInput
                   style={[styles.input, fieldErrors.giaEmBe && styles.inputErr]}
                   keyboardType="numeric"
                   value={form.giaEmBe}
-                  onChangeText={(v) => handleField('giaEmBe', v)}
+                  onChangeText={(v) => handleField('giaEmBe', v.replace(/[^0-9]/g, ''))}
                 />
                 {fieldErrors.giaEmBe ? <Text style={styles.errText}>{fieldErrors.giaEmBe}</Text> : null}
 
-                <Text style={styles.label}>Link ảnh chính (URL) *</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                  <Text style={[styles.label, { marginTop: 0 }]}>Hình ảnh chính *</Text>
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: '#eff6ff',
+                      borderWidth: 1,
+                      borderColor: '#bfdbfe',
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 8,
+                    }}
+                    onPress={chonVaTaiAnhLen}
+                    disabled={dangTaiAnh}
+                  >
+                    {dangTaiAnh ? (
+                      <ActivityIndicator size="small" color="#2563eb" />
+                    ) : (
+                      <Ionicons name="cloud-upload-outline" size={14} color="#2563eb" />
+                    )}
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#2563eb' }}>
+                      {dangTaiAnh ? 'Đang tải...' : 'Chọn ảnh từ máy'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <TextInput
                   style={[styles.input, fieldErrors.hinhAnhChinh && styles.inputErr]}
-                  placeholder="https://i.ibb.co/..."
+                  placeholder="Chọn ảnh từ máy hoặc dán URL https://..."
                   autoCapitalize="none"
                   value={form.hinhAnhChinh}
                   onChangeText={(v) => handleField('hinhAnhChinh', v)}
                 />
                 {fieldErrors.hinhAnhChinh ? <Text style={styles.errText}>{fieldErrors.hinhAnhChinh}</Text> : null}
+                {form.hinhAnhChinh.trim().startsWith('http') ? (
+                  <View style={{ marginTop: 8, position: 'relative' }}>
+                    <Image
+                      source={{ uri: form.hinhAnhChinh.trim() }}
+                      style={{ width: '100%', height: 150, borderRadius: 10, backgroundColor: '#f1f5f9' }}
+                      resizeMode="cover"
+                    />
+                    <TouchableOpacity
+                      onPress={() => handleField('hinhAnhChinh', '')}
+                      style={{
+                        position: 'absolute',
+                        top: 8,
+                        right: 8,
+                        backgroundColor: 'rgba(15,23,42,0.72)',
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 6,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>Xóa ảnh</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
 
                 <Text style={styles.label}>Loại tour *</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
                   {loaiTours.map((lt: any) => {
-                    const active = String(lt.maLoaiTour) === form.maLoaiTour;
+                    const idLoai = layMaLoaiTour(lt);
+                    const active = idLoai !== '' && idLoai === form.maLoaiTour;
                     return (
                       <TouchableOpacity
-                        key={lt.maLoaiTour}
+                        key={idLoai}
                         style={[styles.chip, active && styles.chipActive]}
-                        onPress={() => handleField('maLoaiTour', String(lt.maLoaiTour))}
+                        onPress={() => handleField('maLoaiTour', idLoai)}
                       >
-                        <Text style={[styles.chipText, active && styles.chipTextActive]}>{lt.tenLoai}</Text>
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {lt.tenLoai || lt.tenLoaiTour}
+                        </Text>
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
+                {fieldErrors.maLoaiTour ? <Text style={styles.errText}>{fieldErrors.maLoaiTour}</Text> : null}
+
+                <Text style={styles.label}>Mức độ vận động (1 - 5) *</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                  {['1', '2', '3', '4', '5'].map((muc) => {
+                    const active = form.mucDoVanDong === muc;
+                    return (
+                      <TouchableOpacity
+                        key={muc}
+                        style={[styles.chip, active && styles.chipActive]}
+                        onPress={() => handleField('mucDoVanDong', muc)}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>Mức {muc}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Text style={styles.label}>Tiêu chuẩn lưu trú</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="VD: Khách sạn 4 sao"
+                  value={form.tieuChuanLuuTru}
+                  onChangeText={(v) => handleField('tieuChuanLuuTru', v)}
+                />
+
+                <Text style={styles.label}>Phong cách tour</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="VD: Nghỉ dưỡng, Khám phá"
+                  value={form.phongCach}
+                  onChangeText={(v) => handleField('phongCach', v)}
+                />
 
                 <Text style={styles.label}>Trạng thái</Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                   {[
                     { key: 'HOAT_DONG', label: 'Đang mở bán' },
-                    { key: 'TAM_DUNG', label: 'Tạm dừng' },
+                    { key: 'TAM_NGUNG', label: 'Tạm ngưng' },
                   ].map((st) => {
                     const active = form.trangThai === st.key;
                     return (
@@ -653,11 +810,20 @@ function ScheduleTab({ maTour }: { maTour: number }) {
   });
 
   const addMut = useMutation({
-    mutationFn: (payload: any) => adminTourApi.createLichKhoiHanh(maTour, payload),
+    mutationFn: (payload: any) => adminTourApi.createLichKhoiHanh(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rnAdminLichKH', maTour] });
       setNgayKH('');
       setNgayKT('');
+      setSoCho('20');
+    },
+  });
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: any }) =>
+      adminTourApi.updateLichKhoiHanh(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rnAdminLichKH', maTour] });
     },
   });
 
@@ -672,16 +838,39 @@ function ScheduleTab({ maTour }: { maTour: number }) {
   const handleAdd = async () => {
     setErrMsg('');
     const selectedKs = maKS || (khachSans[0]?.maKhachSan ? String(khachSans[0].maKhachSan) : '');
+    const soChoNum = toNumOrNull(soCho);
     try {
       await addMut.mutateAsync({
+        maTour,
         ngayKhoiHanh: toIsoDateTime(ngayKH, '08:00:00'),
         ngayKetThuc: toIsoDateTime(ngayKT, '18:00:00'),
-        soChoToiDa: toNumOrNull(soCho),
+        soChoToiDa: soChoNum,
+        soChoConLai: soChoNum,
         maKhachSan: toNumOrNull(selectedKs),
         trangThai: 'DANG_MO_BAN',
       });
     } catch (err) {
       setErrMsg(parseAdminError(err, 'Không thể thêm lịch khởi hành.').message);
+    }
+  };
+
+  const handleMarkCompleted = async (lich: any) => {
+    setErrMsg('');
+    try {
+      await updateMut.mutateAsync({
+        id: lich.maLichKhoiHanh,
+        payload: {
+          maTour,
+          maKhachSan: lich.maKhachSan,
+          ngayKhoiHanh: lich.ngayKhoiHanh,
+          ngayKetThuc: lich.ngayKetThuc,
+          soChoToiDa: lich.soChoToiDa,
+          soChoConLai: lich.soChoConLai,
+          trangThai: 'HOAN_THANH',
+        },
+      });
+    } catch (err) {
+      setErrMsg(parseAdminError(err, 'Không thể cập nhật trạng thái lịch khởi hành.').message);
     }
   };
 
@@ -746,8 +935,17 @@ function ScheduleTab({ maTour }: { maTour: number }) {
               Kết thúc: {formatDateTime(l.ngayKetThuc)}
             </Text>
             <Text style={styles.mutedText}>
-              KS: {l.tenKhachSan || '—'} · Chỗ còn: {l.soChoConLai}/{l.soChoToiDa}
+              KS: {l.tenKhachSan || '—'} · Chỗ còn: {l.soChoConLai}/{l.soChoToiDa} · TT: {l.trangThai || '—'}
             </Text>
+            {l.trangThai !== 'HOAN_THANH' && l.trangThai !== 'Hoàn thành' && (
+              <TouchableOpacity
+                style={[styles.actBtn, styles.actGreen, { alignSelf: 'flex-start', marginTop: 4 }]}
+                onPress={() => handleMarkCompleted(l)}
+                disabled={updateMut.isPending}
+              >
+                <Text style={styles.actGreenText}>Đánh dấu Hoàn thành</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ))
       )}

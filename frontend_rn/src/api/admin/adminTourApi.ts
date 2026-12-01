@@ -45,12 +45,17 @@ export const adminTourApi = {
   },
 
   getLichTrinhs: async (maTour: number) => {
-    const res = await axiosClient.get(`/admin/lich-trinh/tour/${maTour}`);
+    const res = await axiosClient.get(`/admin/tours/${maTour}/lich-trinh`);
     return res.data;
   },
 
   createLichTrinh: async (maTour: number, payload: any) => {
-    const res = await axiosClient.post(`/admin/lich-trinh/tour/${maTour}`, payload);
+    const res = await axiosClient.post(`/admin/tours/${maTour}/lich-trinh`, payload);
+    return res.data;
+  },
+
+  updateLichTrinh: async (maLichTrinh: number, payload: any) => {
+    const res = await axiosClient.put(`/admin/lich-trinh/${maLichTrinh}`, payload);
     return res.data;
   },
 
@@ -64,13 +69,28 @@ export const adminTourApi = {
     return res.data;
   },
 
-  createLichKhoiHanh: async (maTour: number, payload: any) => {
-    const res = await axiosClient.post(`/admin/lich-khoi-hanh/tour/${maTour}`, payload);
+  createLichKhoiHanh: async (payload: any) => {
+    const res = await axiosClient.post('/admin/lich-khoi-hanh', payload);
+    return res.data;
+  },
+
+  updateLichKhoiHanh: async (maLichKhoiHanh: number, payload: any) => {
+    const res = await axiosClient.put(`/admin/lich-khoi-hanh/${maLichKhoiHanh}`, payload);
     return res.data;
   },
 
   deleteLichKhoiHanh: async (maLichKhoiHanh: number) => {
     const res = await axiosClient.delete(`/admin/lich-khoi-hanh/${maLichKhoiHanh}`);
+    return res.data;
+  },
+
+  uploadImage: async (file: any) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await axiosClient.post('/admin/upload/image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
+    });
     return res.data;
   },
 };

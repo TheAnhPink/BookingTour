@@ -385,10 +385,16 @@ function OrderDetailModal({
                     </>
                   )}
 
-                  {order.canHoanTien && order.qrHoanTienUrl && (
+                  {order.canHoanTien && (
                     <View style={styles.qrBox}>
-                      <Text style={styles.qrTitle}>Quét mã VietQR để hoàn tiền</Text>
-                      <Image source={{ uri: order.qrHoanTienUrl }} style={styles.qrImage} resizeMode="contain" />
+                      {order.qrHoanTienUrl ? (
+                        <>
+                          <Text style={styles.qrTitle}>Quét mã VietQR để hoàn tiền</Text>
+                          <Image source={{ uri: order.qrHoanTienUrl }} style={styles.qrImage} resizeMode="contain" />
+                        </>
+                      ) : (
+                        <Text style={styles.qrTitle}>Chuyển khoản thủ công theo thông tin trên</Text>
+                      )}
                       <TouchableOpacity
                         style={styles.primaryFullBtn}
                         onPress={() => onRequestRefund(order)}
