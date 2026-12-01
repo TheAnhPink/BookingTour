@@ -1,4 +1,4 @@
-USE bookingtour_final;
+-- USE bookingtour_final;
 
 -- ==========================================
 -- 1. CÁC BẢNG ĐỘC LẬP (KHÔNG CHỨA KHÓA NGOẠI)
