@@ -77,7 +77,9 @@ public class PublicPaymentController {
 
         if ("VNPAY".equalsIgnoreCase(phuongThuc)) {
             String effectiveReturnUrl = resolveReturnUrl(returnUrl);
-            String paymentUrl = buildVnPayUrl(maDonHang, soTien, noiDung, getClientIp(request), effectiveReturnUrl);
+            String paymentUrl = (thanhToan.getTrangThai() == TrangThaiThanhToan.DA_THANH_TOAN || soTien <= 0)
+                    ? ""
+                    : buildVnPayUrl(maDonHang, soTien, noiDung, getClientIp(request), effectiveReturnUrl);
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("phuongThuc", "VNPAY");
             resp.put("maDonHang", maDonHang);

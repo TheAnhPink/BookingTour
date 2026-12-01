@@ -72,14 +72,15 @@ public class SecurityConfig {
                         // Các API Auth cần JWT hợp lệ (trả 401 nếu thiếu/hết hạn token)
                         .requestMatchers("/api/auth/me", "/api/auth/doi-mat-khau").authenticated()
 
-                        // Public GET (tour, loại, ks, km, đánh giá)
+                        // Public GET (tour, loại, ks, km, đánh giá, tìm kiếm gợi ý)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/home/**",
                                 "/api/tour/**",
                                 "/api/loai-tour/**",
                                 "/api/khach-san/**",
                                 "/api/khuyen-mai/**",
-                                "/api/danh-gia/**").permitAll()
+                                "/api/danh-gia/**",
+                                "/api/tim-kiem/**").permitAll()
                         .requestMatchers("/api/gio-hang/**").permitAll()
                         // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()

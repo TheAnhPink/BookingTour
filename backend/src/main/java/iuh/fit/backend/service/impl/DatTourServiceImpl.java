@@ -115,12 +115,14 @@ public class DatTourServiceImpl implements DatTourService {
         NguoiDung nguoiDung = nguoiDungRepository.findById(maNguoiDung)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
 
+        boolean mienPhiSauKhuyenMai = thanhTien.compareTo(BigDecimal.ZERO) == 0;
+
         DonHang donHang = new DonHang();
         donHang.setNgayDat(LocalDateTime.now());
         donHang.setTongTien(tongTien);
         donHang.setTienGiam(tienGiam);
         donHang.setThanhTien(thanhTien);
-        donHang.setTrangThai(TrangThaiDonHang.CHO_XU_LY); // SỬA LỖI: Viết gọn Enum
+        donHang.setTrangThai(mienPhiSauKhuyenMai ? TrangThaiDonHang.DA_XAC_NHAN : TrangThaiDonHang.CHO_XU_LY);
         donHang.setGhiChu(request.getGhiChu());
         donHang.setNguoiDung(nguoiDung);
         donHang.setKhuyenMai(km);
@@ -163,12 +165,16 @@ public class DatTourServiceImpl implements DatTourService {
         thanhToan.setDonHang(donHang);
         thanhToan.setPhuongThuc(ptThanhToan);
         thanhToan.setSoTien(thanhTien);
-        thanhToan.setTrangThai(TrangThaiThanhToan.DANG_CHO);
+        thanhToan.setTrangThai(mienPhiSauKhuyenMai ? TrangThaiThanhToan.DA_THANH_TOAN : TrangThaiThanhToan.DANG_CHO);
         thanhToan.setThoiGian(LocalDateTime.now());
         thanhToanRepository.save(thanhToan);
 
-        // 10. CẬP NHẬT SỐ CHỖ CÒN LẠI
-        lichKH.setSoChoConLai(lichKH.getSoChoConLai() - tongSoKhach);
+        // 10. CẬP NHẬT SỐ CHỖ CÒN LẠI (tự chuyển HET_CHO khi về 0)
+        int soChoConLaiMoi = lichKH.getSoChoConLai() - tongSoKhach;
+        lichKH.setSoChoConLai(soChoConLaiMoi);
+        if (soChoConLaiMoi <= 0) {
+            lichKH.setTrangThai(TrangThaiLichKhoiHanh.HET_CHO);
+        }
         lichKhoiHanhRepository.save(lichKH);
 
         // 11. Trả kết quả

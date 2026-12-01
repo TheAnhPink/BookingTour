@@ -48,13 +48,17 @@ public class AdminUploadController {
             throw new RuntimeException("Định dạng ảnh không được hỗ trợ! Chỉ chấp nhận: jpg, jpeg, png, webp, gif.");
         }
 
-        // Nếu đã cấu hình API Key ImgBB -> đẩy thẳng lên ImgBB, KHÔNG lưu file vào project
+        // Nếu đã cấu hình API Key ImgBB -> thử đẩy lên ImgBB; nếu ImgBB lỗi/bị chặn thì tự động fallback lưu cục bộ
         if (imgbbApiKey != null && !imgbbApiKey.isBlank()) {
-            String cloudUrl = uploadToImgBB(file);
-            return ResponseEntity.ok(Map.of(
-                    "url", cloudUrl,
-                    "storage", "imgbb"
-            ));
+            try {
+                String cloudUrl = uploadToImgBB(file);
+                return ResponseEntity.ok(Map.of(
+                        "url", cloudUrl,
+                        "storage", "imgbb"
+                ));
+            } catch (Exception ex) {
+                System.err.println("[Upload] ImgBB thất bại (" + ex.getMessage() + "), tự động chuyển sang lưu cục bộ uploads/tours/");
+            }
         }
 
         // Fallback khi chưa điền key ImgBB (chạy test / offline): lưu tạm vào thư mục uploads/tours/

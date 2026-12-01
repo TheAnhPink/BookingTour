@@ -26,7 +26,7 @@ public class ThanhToan {
     private String maGiaoDich;
 
     @NotNull(message = "Số tiền không được để trống")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Số tiền phải lớn hơn 0")
+    @DecimalMin(value = "0.0", inclusive = true, message = "Số tiền không được âm")
     @Column(name = "soTien", nullable = false, precision = 15, scale = 2)
     private BigDecimal soTien;
 
