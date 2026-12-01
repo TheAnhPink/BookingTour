@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
-import axiosClient from '../api/axiosClient';
+import { tourApi } from '../api/tour/tourApi';
 import { bookingApi } from '../api/booking/bookingApi';
 import '../styles/booking.css';
 
@@ -94,8 +94,8 @@ export default function BookingPage() {
         setLoading(true);
         setError(null);
 
-        axiosClient
-            .get(`/tour/${maTour}`)
+        tourApi
+            .getTourById(maTour)
             .then(res => {
                 if (!active) return;
                 const data = res.data;
@@ -669,7 +669,7 @@ export default function BookingPage() {
                             <span className="summary-badge">KHỞI HÀNH {departureDateText}</span>
                             <h3>{tour.tenTour}</h3>
                             <p className="summary-meta">
-                                📍 {tour.diemDen} · ⏱ {tour.thoiLuong}
+                                {tour.diemDen} · ⏱ {tour.thoiLuong}
                             </p>
 
                             <hr />

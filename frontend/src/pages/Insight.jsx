@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import axiosClient from '../api/axiosClient';
+import { tourApi } from '../api/tour/tourApi';
 import '../styles/insight.css';
 
 function splitIntoParagraphs(text) {
@@ -65,7 +65,7 @@ export default function Insight() {
     setTransitionKey((k) => k + 1);
 
     try {
-      const res = await axiosClient.post('/tour/ai-feeling', { message: cleanText });
+      const res = await tourApi.getFeelingRecommendations(cleanText);
       setTours(res?.data ?? []);
       setTransitionKey((k) => k + 1);
     } catch (error) {

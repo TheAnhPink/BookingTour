@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import axiosClient from '../../api/axiosClient';
+import { reviewApi } from '../../api/review/reviewApi';
 import useStyleTours, { formatShortTourName } from '../../hooks/useStyleTours';
 import '../../styles/travelStyle.css';
 
@@ -25,8 +25,8 @@ export default function FaithBasedTours() {
     let active = true;
     setLoadingReviews(true);
 
-    axiosClient
-      .get(`/danh-gia/tour/${firstTourId}`)
+    reviewApi
+      .getByTour(firstTourId)
       .then((res) => {
         if (!active) return;
         setReviews(Array.isArray(res?.data) ? res.data : []);

@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ShoppingCart, X } from 'lucide-react';
-import axiosClient from '../api/axiosClient';
+import { tourApi } from '../api/tour/tourApi';
+import { reviewApi } from '../api/review/reviewApi';
 import { useThemVaoGio } from '../hooks/useGioHang';
 import '../styles/tourDetail.css';
 
@@ -107,8 +108,8 @@ export default function TourDetail() {
     }
 
     setLoading(true);
-    axiosClient
-      .get(`/tour/${maTour}`)
+    tourApi
+      .getTourById(maTour)
       .then((res) => {
         setTour(res.data);
         setError(null);
@@ -124,8 +125,8 @@ export default function TourDetail() {
       .finally(() => setLoading(false));
 
     setLoadingReviews(true);
-    axiosClient
-      .get(`/danh-gia/tour/${maTour}`)
+    reviewApi
+      .getByTour(maTour)
       .then((res) => {
         setReviews(Array.isArray(res.data) ? res.data : []);
       })
