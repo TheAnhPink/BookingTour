@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -797,6 +797,8 @@ function ScheduleTab({ maTour }: { maTour: number }) {
   const [ngayKT, setNgayKT] = useState('');
   const [soCho, setSoCho] = useState('20');
   const [maKS, setMaKS] = useState('');
+  const [ksText, setKsText] = useState('');
+  const [moDanhSachKS, setMoDanhSachKS] = useState(false);
   const [errMsg, setErrMsg] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
 
@@ -810,6 +812,32 @@ function ScheduleTab({ maTour }: { maTour: number }) {
     queryFn: () => adminTourApi.getKhachSans(),
   });
 
+  const boDau = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+
+  const selectedKsObj = useMemo(
+    () => khachSans.find((k: any) => String(k.maKhachSan) === maKS),
+    [khachSans, maKS]
+  );
+
+  const filteredKhachSans = useMemo(() => {
+    const tuKhoa = ksText.trim();
+    // Neu o dang hien dung ten khach san da chon thi van hien day du danh sach de de doi
+    if (!tuKhoa || (selectedKsObj && tuKhoa === selectedKsObj.tenKhachSan)) {
+      return khachSans;
+    }
+    const kw = boDau(tuKhoa);
+    return khachSans.filter((ks: any) => {
+      const ten = boDau(String(ks.tenKhachSan || ''));
+      const diaChi = boDau(String(ks.diaChi || ''));
+      return ten.includes(kw) || diaChi.includes(kw);
+    });
+  }, [khachSans, ksText, selectedKsObj]);
+
   const addMut = useMutation({
     mutationFn: (payload: any) => adminTourApi.createLichKhoiHanh(payload),
     onSuccess: () => {
@@ -817,6 +845,7 @@ function ScheduleTab({ maTour }: { maTour: number }) {
       setNgayKH('');
       setNgayKT('');
       setSoCho('20');
+      setMoDanhSachKS(false);
     },
   });
 
@@ -838,7 +867,18 @@ function ScheduleTab({ maTour }: { maTour: number }) {
 
   const handleAdd = async () => {
     setErrMsg('');
-    const selectedKs = maKS || (khachSans[0]?.maKhachSan ? String(khachSans[0].maKhachSan) : '');
+    let selectedKs = maKS;
+    if (!selectedKs && ksText.trim()) {
+      const khop = khachSans.find(
+        (k: any) => boDau(String(k.tenKhachSan || '')) === boDau(ksText.trim())
+      );
+      if (khop) selectedKs = String(khop.maKhachSan);
+    }
+    if (!selectedKs) {
+      setErrMsg('Vui lòng chọn một khách sạn trong danh sách.');
+      setMoDanhSachKS(true);
+      return;
+    }
     const soChoNum = toNumOrNull(soCho);
     try {
       await addMut.mutateAsync({
@@ -876,7 +916,7 @@ function ScheduleTab({ maTour }: { maTour: number }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.modalBody}>
+    <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
       <View style={styles.subCard}>
         <Text style={styles.cardTitle}>Thêm lịch khởi hành</Text>
         {errMsg ? <Text style={styles.errText}>{errMsg}</Text> : null}
@@ -896,23 +936,95 @@ function ScheduleTab({ maTour }: { maTour: number }) {
           minYear={2024}
           maxYear={new Date().getFullYear() + 5}
         />
-        <TextInput style={styles.input} keyboardType="numeric" placeholder="Số chỗ tối đa" value={soCho} onChangeText={setSoCho} />
 
-        <Text style={styles.label}>Chọn khách sạn</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-          {khachSans.map((ks: any) => {
-            const active = String(ks.maKhachSan) === (maKS || String(khachSans[0]?.maKhachSan || ''));
-            return (
-              <TouchableOpacity
-                key={ks.maKhachSan}
-                style={[styles.chip, active && styles.chipActive]}
-                onPress={() => setMaKS(String(ks.maKhachSan))}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{ks.tenKhachSan}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <Text style={styles.label}>Số chỗ tối đa *</Text>
+        <TextInput
+          style={styles.input}
+          keyboardType="numeric"
+          placeholder="Nhập số chỗ tối đa (VD: 20)"
+          value={soCho}
+          onChangeText={setSoCho}
+        />
+
+        <Text style={styles.label}>Khách sạn *</Text>
+        <View style={styles.comboBox}>
+          <TextInput
+            style={styles.comboInput}
+            placeholder="Nhập tên hoặc bấm mũi tên để chọn khách sạn..."
+            placeholderTextColor="#94a3b8"
+            value={ksText}
+            onFocus={() => setMoDanhSachKS(true)}
+            onChangeText={(val) => {
+              setKsText(val);
+              setMaKS('');
+              setMoDanhSachKS(true);
+            }}
+          />
+          {ksText.length > 0 && (
+            <TouchableOpacity
+              style={styles.comboIconBtn}
+              onPress={() => {
+                setKsText('');
+                setMaKS('');
+                setMoDanhSachKS(true);
+              }}
+            >
+              <Ionicons name="close-circle" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={styles.comboIconBtn}
+            onPress={() => setMoDanhSachKS((prev) => !prev)}
+          >
+            <Ionicons
+              name={moDanhSachKS ? 'chevron-up' : 'chevron-down'}
+              size={18}
+              color="#475569"
+            />
+          </TouchableOpacity>
+        </View>
+
+        {moDanhSachKS && (
+          <View style={styles.comboDropdown}>
+            <ScrollView
+              style={styles.comboList}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+            >
+              {filteredKhachSans.length === 0 ? (
+                <Text style={styles.comboEmpty}>Không tìm thấy khách sạn phù hợp.</Text>
+              ) : (
+                filteredKhachSans.map((ks: any) => {
+                  const active = String(ks.maKhachSan) === maKS;
+                  return (
+                    <TouchableOpacity
+                      key={ks.maKhachSan}
+                      style={[styles.comboItem, active && styles.comboItemActive]}
+                      onPress={() => {
+                        setMaKS(String(ks.maKhachSan));
+                        setKsText(ks.tenKhachSan || '');
+                        setMoDanhSachKS(false);
+                        setErrMsg('');
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.comboItemText, active && styles.comboItemTextActive]}>
+                          {ks.tenKhachSan}
+                        </Text>
+                        {ks.diaChi ? (
+                          <Text style={styles.comboItemSub} numberOfLines={1}>
+                            {ks.diaChi}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {active && <Ionicons name="checkmark" size={16} color="#2563eb" />}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        )}
 
         <TouchableOpacity style={styles.darkBtn} onPress={handleAdd} disabled={addMut.isPending}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{addMut.isPending ? 'Đang thêm...' : 'Thêm lịch khởi hành'}</Text>
@@ -1088,5 +1200,68 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 4,
+  },
+  comboBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    height: 42,
+    paddingLeft: 12,
+    paddingRight: 4,
+  },
+  comboInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0f172a',
+    height: '100%',
+  },
+  comboIconBtn: {
+    padding: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  comboDropdown: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+    overflow: 'hidden',
+  },
+  comboList: {
+    maxHeight: 200,
+  },
+  comboEmpty: {
+    padding: 12,
+    fontSize: 13,
+    color: '#64748b',
+    textAlign: 'center',
+  },
+  comboItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  comboItemActive: {
+    backgroundColor: '#eff6ff',
+  },
+  comboItemText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+  comboItemTextActive: {
+    color: '#1d4ed8',
+  },
+  comboItemSub: {
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
   },
 });

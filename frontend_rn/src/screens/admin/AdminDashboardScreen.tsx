@@ -24,6 +24,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
     queryKey: ['rnAdminDashboard', selectedYear],
     queryFn: () => adminDashboardApi.getDashboard(selectedYear),
     placeholderData: keepPreviousData,
+    retry: 0,
   });
 
   const years = data?.cacNamCoDuLieu?.length ? data.cacNamCoDuLieu : [currentYear];
@@ -51,7 +52,7 @@ export default function AdminDashboardScreen({ navigation }: any) {
       {/* Thanh chọn năm */}
       <View style={styles.yearRow}>
         <Text style={styles.sectionHeading}>Năm thống kê</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.yearPills}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={styles.yearPills}>
           {years.map((y) => {
             const active = y === selectedYear;
             return (
@@ -85,6 +86,18 @@ export default function AdminDashboardScreen({ navigation }: any) {
         </View>
       ) : data ? (
         <>
+          {data.laDuLieuRutGon && (
+            <View style={styles.fallbackBox}>
+              <Ionicons name="information-circle-outline" size={18} color="#1d4ed8" />
+              <Text style={styles.fallbackText}>
+                Đang hiển thị số liệu tổng quan nhanh ({data.lyDoRutGon}).
+              </Text>
+              <TouchableOpacity onPress={() => refetch()} style={styles.fallbackBtn}>
+                <Text style={styles.fallbackBtnText}>Thử lại</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Nhắc việc cần xử lý */}
           {(data.soDonChoHoanTien > 0 || data.soDonChoXuLy > 0) && (
             <TouchableOpacity
@@ -109,8 +122,14 @@ export default function AdminDashboardScreen({ navigation }: any) {
                   <Ionicons name="wallet-outline" size={18} color="#059669" />
                 </View>
               </View>
-              <Text style={styles.kpiValue}>{formatCompactVnd(data.tongDoanhThu)}</Text>
-              <Text style={styles.kpiMeta}>Tháng này: {formatCompactVnd(data.doanhThuThangNay)}</Text>
+              <Text style={styles.kpiValue}>
+                {data.laDuLieuRutGon ? '—' : formatCompactVnd(data.tongDoanhThu)}
+              </Text>
+              <Text style={styles.kpiMeta}>
+                {data.laDuLieuRutGon
+                  ? 'Chờ phản hồi /admin/dashboard'
+                  : `Tháng này: ${formatCompactVnd(data.doanhThuThangNay)}`}
+              </Text>
             </View>
 
             <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
@@ -134,7 +153,9 @@ export default function AdminDashboardScreen({ navigation }: any) {
               <Text style={styles.kpiValue}>
                 {data.soTourHoatDong}/{data.tongSoTour}
               </Text>
-              <Text style={styles.kpiMeta}>{data.soLichKhoiHanhSapToi} lịch sắp tới</Text>
+              <Text style={styles.kpiMeta}>
+                {data.laDuLieuRutGon ? 'Đang hoạt động / Tổng' : `${data.soLichKhoiHanhSapToi} lịch sắp tới`}
+              </Text>
             </View>
 
             <View style={[styles.kpiCard, isWide && styles.kpiCardWide]}>
@@ -145,41 +166,45 @@ export default function AdminDashboardScreen({ navigation }: any) {
                 </View>
               </View>
               <Text style={styles.kpiValue}>{data.tongKhachHang}</Text>
-              <Text style={styles.kpiMeta}>+{data.khachHangMoiThangNay} tháng này</Text>
+              <Text style={styles.kpiMeta}>
+                {data.laDuLieuRutGon ? 'Tổng tài khoản khách' : `+${data.khachHangMoiThangNay} tháng này`}
+              </Text>
             </View>
           </View>
 
           {/* Biểu đồ doanh thu 12 tháng */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View>
-                <Text style={styles.cardTitle}>Doanh thu năm {data.namThongKe}</Text>
-                <Text style={styles.mutedText}>Đơn đã xác nhận theo từng tháng</Text>
+          {!data.laDuLieuRutGon && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View>
+                  <Text style={styles.cardTitle}>Doanh thu năm {data.namThongKe}</Text>
+                  <Text style={styles.mutedText}>Đơn đã xác nhận theo từng tháng</Text>
+                </View>
+                <Text style={styles.yearTotal}>{formatCompactVnd(data.doanhThuNam)}</Text>
               </View>
-              <Text style={styles.yearTotal}>{formatCompactVnd(data.doanhThuNam)}</Text>
-            </View>
 
-            <View style={styles.chartWrap}>
-              {monthly.map((m) => {
-                const rev = Number(m.doanhThu || 0);
-                const heightPct = rev > 0 ? Math.max(8, Math.round((rev / maxMonthlyRevenue) * 100)) : 3;
-                return (
-                  <View key={m.thang} style={styles.barCol}>
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          { height: `${heightPct}%` },
-                          rev === 0 && styles.barFillZero,
-                        ]}
-                      />
+              <View style={styles.chartWrap}>
+                {monthly.map((m) => {
+                  const rev = Number(m.doanhThu || 0);
+                  const heightPct = rev > 0 ? Math.max(8, Math.round((rev / maxMonthlyRevenue) * 100)) : 3;
+                  return (
+                    <View key={m.thang} style={styles.barCol}>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            { height: `${heightPct}%` },
+                            rev === 0 && styles.barFillZero,
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.barLabel}>T{m.thang}</Text>
                     </View>
-                    <Text style={styles.barLabel}>T{m.thang}</Text>
-                  </View>
-                );
-              })}
+                  );
+                })}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Phân bổ trạng thái đơn hàng */}
           <View style={styles.card}>
@@ -202,24 +227,26 @@ export default function AdminDashboardScreen({ navigation }: any) {
           </View>
 
           {/* Top 5 tour doanh thu cao */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Top 5 Tour doanh thu cao</Text>
-            {data.topTours.length === 0 ? (
-              <Text style={styles.mutedText}>Chưa có dữ liệu đơn xác nhận.</Text>
-            ) : (
-              data.topTours.map((t) => (
-                <View key={t.maTour} style={styles.listRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>{t.tenTour}</Text>
-                    <Text style={styles.mutedText}>
-                      {t.diemDen} · {t.soDonHang} đơn · {t.tongSoKhach} khách
-                    </Text>
+          {!data.laDuLieuRutGon && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Top 5 Tour doanh thu cao</Text>
+              {data.topTours.length === 0 ? (
+                <Text style={styles.mutedText}>Chưa có dữ liệu đơn xác nhận.</Text>
+              ) : (
+                data.topTours.map((t) => (
+                  <View key={t.maTour} style={styles.listRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>{t.tenTour}</Text>
+                      <Text style={styles.mutedText}>
+                        {t.diemDen} · {t.soDonHang} đơn · {t.tongSoKhach} khách
+                      </Text>
+                    </View>
+                    <Text style={styles.rowPrice}>{formatCompactVnd(t.doanhThu)}</Text>
                   </View>
-                  <Text style={styles.rowPrice}>{formatCompactVnd(t.doanhThu)}</Text>
-                </View>
-              ))
-            )}
-          </View>
+                ))
+              )}
+            </View>
+          )}
 
           {/* Đơn đặt tour gần đây */}
           <View style={styles.card}>
@@ -314,6 +341,26 @@ const styles = StyleSheet.create({
   errorText: { color: '#991b1b', fontSize: 13, flex: 1 },
   retryBtn: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#fff', borderRadius: 6, borderWidth: 1, borderColor: '#fca5a5' },
   retryBtnText: { color: '#991b1b', fontWeight: '600', fontSize: 12.5 },
+  fallbackBox: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#bfdbfe',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fallbackText: { flex: 1, fontSize: 12.5, color: '#1e40af' },
+  fallbackBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: '#ffffff',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#93c5fd',
+  },
+  fallbackBtnText: { color: '#1d4ed8', fontWeight: '600', fontSize: 12 },
   loadingBox: { padding: 40, alignItems: 'center', gap: 10 },
   mutedText: { fontSize: 12.5, color: '#64748b' },
   alertCard: {

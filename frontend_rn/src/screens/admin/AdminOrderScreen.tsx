@@ -119,23 +119,25 @@ export default function AdminOrderScreen() {
       </View>
 
       {/* Bộ lọc trạng thái */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterBar} contentContainerStyle={styles.filterContent}>
-        {FILTER_TABS.map((tab) => {
-          const active = tab.key === filterKey;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              style={[styles.chip, active && styles.chipActive]}
-              onPress={() => {
-                setFilterKey(tab.key);
-                setPage(0);
-              }}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{tab.label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.filterBarWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterBar} contentContainerStyle={styles.filterContent}>
+          {FILTER_TABS.map((tab) => {
+            const active = tab.key === filterKey;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => {
+                  setFilterKey(tab.key);
+                  setPage(0);
+                }}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{tab.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {notice && (
         <View style={[styles.notice, notice.type === 'error' ? styles.noticeError : styles.noticeSuccess]}>
@@ -738,8 +740,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  filterBar: { maxHeight: 44, marginBottom: 4 },
-  filterContent: { paddingHorizontal: 12, gap: 8, alignItems: 'center' },
+  filterBarWrap: { flexShrink: 0, marginBottom: 8 },
+  filterBar: { flexGrow: 0, flexShrink: 0 },
+  filterContent: { paddingHorizontal: 12, paddingVertical: 2, gap: 8, alignItems: 'center' },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,

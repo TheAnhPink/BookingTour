@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { MapPin, Building2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MapPin, Building2, X, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import './tourManage.css';
 import {
@@ -805,24 +805,62 @@ function TourDepartureTab({ maTour }) {
         soChoConLai: 20,
         trangThai: 'DANG_MO_BAN',
     });
+    const [ksText, setKsText] = useState('');
+    const [moDanhSachKS, setMoDanhSachKS] = useState(false);
+    const ksBoxRef = useRef(null);
     const [errors, setErrors] = useState({});
     const [generalErr, setGeneralErr] = useState('');
     const [deletingItem, setDeletingItem] = useState(null);
 
-    const selectedKsId = form.maKhachSan || (khachSans[0]?.maKhachSan ?? '');
+    const boDau = (s) =>
+        String(s || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd');
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (ksBoxRef.current && !ksBoxRef.current.contains(e.target)) {
+                setMoDanhSachKS(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const selectedKsObj = useMemo(
+        () => khachSans.find((k) => String(k.maKhachSan) === String(form.maKhachSan)),
+        [khachSans, form.maKhachSan]
+    );
+
+    const filteredKhachSans = useMemo(() => {
+        const tuKhoa = ksText.trim();
+        if (!tuKhoa || (selectedKsObj && tuKhoa === selectedKsObj.tenKhachSan)) {
+            return khachSans;
+        }
+        const kw = boDau(tuKhoa);
+        return khachSans.filter((ks) => {
+            const ten = boDau(ks.tenKhachSan);
+            const diaChi = boDau(ks.diaChi);
+            return ten.includes(kw) || diaChi.includes(kw);
+        });
+    }, [khachSans, ksText, selectedKsObj]);
 
     const toInputDateTime = (iso) => (iso ? iso.slice(0, 16) : '');
 
     const resetForm = () => {
         setEditingId(null);
         setForm({
-            maKhachSan: khachSans[0]?.maKhachSan ?? '',
+            maKhachSan: '',
             ngayKhoiHanh: '',
             ngayKetThuc: '',
             soChoToiDa: 20,
             soChoConLai: 20,
             trangThai: 'DANG_MO_BAN',
         });
+        setKsText('');
+        setMoDanhSachKS(false);
         setErrors({});
         setGeneralErr('');
     };
@@ -831,6 +869,17 @@ function TourDepartureTab({ maTour }) {
         e.preventDefault();
         setErrors({});
         setGeneralErr('');
+
+        let selectedKsId = form.maKhachSan;
+        if (!selectedKsId && ksText.trim()) {
+            const khop = khachSans.find((k) => boDau(k.tenKhachSan) === boDau(ksText.trim()));
+            if (khop) selectedKsId = khop.maKhachSan;
+        }
+        if (!selectedKsId) {
+            setErrors({ maKhachSan: 'Vui lòng chọn khách sạn trong danh sách.' });
+            setMoDanhSachKS(true);
+            return;
+        }
 
         const payload = {
             maTour: toNumberOrNull(maTour),
@@ -894,18 +943,155 @@ function TourDepartureTab({ maTour }) {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr 1fr', gap: 10 }}>
                     <Field label="Khách sạn *" error={errors.maKhachSan}>
-                        <select
-                            style={inputStyle}
-                            value={selectedKsId}
-                            onChange={(e) => setForm({ ...form, maKhachSan: e.target.value })}
-                        >
-                            {khachSans.length === 0 && <option value="">-- Chưa có khách sạn --</option>}
-                            {khachSans.map((ks) => (
-                                <option key={ks.maKhachSan} value={ks.maKhachSan}>
-                                    {ks.tenKhachSan} ({ks.hangSao}★)
-                                </option>
-                            ))}
-                        </select>
+                        <div ref={ksBoxRef} style={{ position: 'relative' }}>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    border: `1px solid ${errors.maKhachSan ? '#dc2626' : '#cbd5e1'}`,
+                                    borderRadius: 6,
+                                    background: '#fff',
+                                    paddingRight: 4,
+                                }}
+                            >
+                                <input
+                                    type="text"
+                                    placeholder="Nhập tên hoặc chọn khách sạn..."
+                                    value={ksText}
+                                    onFocus={() => setMoDanhSachKS(true)}
+                                    onChange={(e) => {
+                                        setKsText(e.target.value);
+                                        setForm((prev) => ({ ...prev, maKhachSan: '' }));
+                                        setMoDanhSachKS(true);
+                                        if (errors.maKhachSan) setErrors((prev) => ({ ...prev, maKhachSan: '' }));
+                                    }}
+                                    style={{
+                                        ...inputStyle,
+                                        border: 'none',
+                                        outline: 'none',
+                                        flex: 1,
+                                        minWidth: 0,
+                                    }}
+                                />
+                                {ksText && (
+                                    <button
+                                        type="button"
+                                        title="Xóa"
+                                        onClick={() => {
+                                            setKsText('');
+                                            setForm((prev) => ({ ...prev, maKhachSan: '' }));
+                                            setMoDanhSachKS(true);
+                                        }}
+                                        style={{
+                                            border: 'none',
+                                            background: 'transparent',
+                                            cursor: 'pointer',
+                                            color: '#94a3b8',
+                                            padding: 4,
+                                            display: 'inline-flex',
+                                        }}
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    title="Mở danh sách khách sạn"
+                                    onClick={() => setMoDanhSachKS((prev) => !prev)}
+                                    style={{
+                                        border: 'none',
+                                        background: 'transparent',
+                                        cursor: 'pointer',
+                                        color: '#475569',
+                                        padding: 4,
+                                        display: 'inline-flex',
+                                    }}
+                                >
+                                    {moDanhSachKS ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                </button>
+                            </div>
+
+                            {moDanhSachKS && (
+                                <div
+                                    style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 4px)',
+                                        left: 0,
+                                        right: 0,
+                                        maxHeight: 220,
+                                        overflowY: 'auto',
+                                        background: '#fff',
+                                        border: '1px solid #cbd5e1',
+                                        borderRadius: 8,
+                                        boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
+                                        zIndex: 50,
+                                    }}
+                                >
+                                    {filteredKhachSans.length === 0 ? (
+                                        <div style={{ padding: 10, fontSize: 13, color: '#64748b', textAlign: 'center' }}>
+                                            Không tìm thấy khách sạn phù hợp.
+                                        </div>
+                                    ) : (
+                                        filteredKhachSans.map((ks) => {
+                                            const active = String(ks.maKhachSan) === String(form.maKhachSan);
+                                            return (
+                                                <button
+                                                    key={ks.maKhachSan}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setForm((prev) => ({ ...prev, maKhachSan: ks.maKhachSan }));
+                                                        setKsText(ks.tenKhachSan || '');
+                                                        setMoDanhSachKS(false);
+                                                        if (errors.maKhachSan) {
+                                                            setErrors((prev) => ({ ...prev, maKhachSan: '' }));
+                                                        }
+                                                    }}
+                                                    style={{
+                                                        width: '100%',
+                                                        textAlign: 'left',
+                                                        border: 'none',
+                                                        borderBottom: '1px solid #f1f5f9',
+                                                        background: active ? '#eff6ff' : '#fff',
+                                                        padding: '8px 10px',
+                                                        cursor: 'pointer',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        gap: 8,
+                                                    }}
+                                                >
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div
+                                                            style={{
+                                                                fontSize: 13,
+                                                                fontWeight: 600,
+                                                                color: active ? '#1d4ed8' : '#0f172a',
+                                                            }}
+                                                        >
+                                                            {ks.tenKhachSan} {ks.hangSao ? `(${ks.hangSao}★)` : ''}
+                                                        </div>
+                                                        {ks.diaChi && (
+                                                            <div
+                                                                style={{
+                                                                    fontSize: 11.5,
+                                                                    color: '#64748b',
+                                                                    whiteSpace: 'nowrap',
+                                                                    overflow: 'hidden',
+                                                                    textOverflow: 'ellipsis',
+                                                                }}
+                                                            >
+                                                                {ks.diaChi}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    {active && <Check size={15} color="#2563eb" />}
+                                                </button>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </Field>
 
                     <Field label="Số chỗ tối đa *" error={errors.soChoToiDa}>
@@ -1001,6 +1187,8 @@ function TourDepartureTab({ maTour }) {
                                         soChoConLai: l.soChoConLai,
                                         trangThai: l.trangThai,
                                     });
+                                    setKsText(l.tenKhachSan || '');
+                                    setMoDanhSachKS(false);
                                     setErrors({});
                                     setGeneralErr('');
                                 }}
