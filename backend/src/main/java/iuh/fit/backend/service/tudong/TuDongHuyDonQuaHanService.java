@@ -1,4 +1,4 @@
-package iuh.fit.backend.service;
+package iuh.fit.backend.service.tudong;
 
 import iuh.fit.backend.entity.*;
 import iuh.fit.backend.repository.*;

@@ -11,6 +11,7 @@ import {
     Users,
     Calendar,
     CreditCard,
+    Star,
 } from 'lucide-react';
 import { donHangKhachApi } from '../../api/booking/donHangKhachApi';
 import { parseAuthError } from '../../api/auth/authApi';
@@ -18,6 +19,7 @@ import { parseAuthError } from '../../api/auth/authApi';
 const TAB_TRANG_THAI = [
     { id: 'ALL', label: 'Tất cả' },
     { id: 'DA_XAC_NHAN', label: 'Đã xác nhận' },
+    { id: 'HOAN_THANH', label: 'Hoàn thành' },
     { id: 'CHO_XU_LY', label: 'Chờ thanh toán' },
     { id: 'DA_HUY', label: 'Đã hủy' },
 ];
@@ -82,6 +84,13 @@ export default function LichSuDonHangPanel() {
     const [loiDoiLich, setLoiDoiLich] = useState({});
     const [thongBaoLoiDoi, setThongBaoLoiDoi] = useState('');
     const [dangDoiLich, setDangDoiLich] = useState(false);
+
+    // Hop thoai danh gia tour hoan thanh
+    const [donDangDanhGia, setDonDangDanhGia] = useState(null);
+    const [soSaoChon, setSoSaoChon] = useState(5);
+    const [noiDungDanhGia, setNoiDungDanhGia] = useState('');
+    const [loiDanhGia, setLoiDanhGia] = useState('');
+    const [dangGuiDanhGia, setDangGuiDanhGia] = useState(false);
 
     const taiDanhSachDon = async (trangThai = boLocTrangThai) => {
         try {
@@ -245,6 +254,59 @@ export default function LichSuDonHangPanel() {
         }
     };
 
+    const moHopThoaiDanhGia = (don) => {
+        setDonDangDanhGia(don);
+        setSoSaoChon(don.danhGia?.soSao || 5);
+        setNoiDungDanhGia(don.danhGia?.binhLuan || '');
+        setLoiDanhGia('');
+    };
+
+    const xuLyGuiDanhGia = async (e) => {
+        e.preventDefault();
+        if (!donDangDanhGia || dangGuiDanhGia) return;
+        setLoiDanhGia('');
+
+        if (soSaoChon < 1 || soSaoChon > 5) {
+            setLoiDanhGia('Vui lòng chọn số sao từ 1 đến 5.');
+            return;
+        }
+        if (noiDungDanhGia.trim().length > 1000) {
+            setLoiDanhGia('Nội dung đánh giá không được vượt quá 1000 ký tự.');
+            return;
+        }
+
+        const laChinhSua = Boolean(donDangDanhGia.daDanhGia);
+        try {
+            setDangGuiDanhGia(true);
+            const payload = {
+                soSao: soSaoChon,
+                binhLuan: noiDungDanhGia.trim(),
+            };
+            if (laChinhSua) {
+                await donHangKhachApi.capNhatDanhGiaDonHang(donDangDanhGia.maDonHang, payload);
+            } else {
+                await donHangKhachApi.guiDanhGiaDonHang(donDangDanhGia.maDonHang, payload);
+            }
+            setDonDangDanhGia(null);
+            hienThongBao(
+                'success',
+                laChinhSua
+                    ? 'Cập nhật đánh giá thành công!'
+                    : 'Cảm ơn bạn đã gửi đánh giá cho chuyến đi!'
+            );
+            taiDanhSachDon(boLocTrangThai);
+        } catch (err) {
+            setLoiDanhGia(
+                parseAuthError(
+                    err,
+                    laChinhSua ? 'Không thể cập nhật đánh giá lúc này.' : 'Không thể gửi đánh giá lúc này.'
+                ).message
+            );
+        } finally {
+            setDangGuiDanhGia(false);
+        }
+    };
+
     return (
         <div>
             {thongBao && (
@@ -398,6 +460,38 @@ export default function LichSuDonHangPanel() {
                                         </span>
                                         <span>Đặt ngày: {dinhDangNgay(don.ngayDat)}</span>
                                     </div>
+
+                                    {don.daDanhGia && don.danhGia && (
+                                        <div
+                                            style={{
+                                                marginTop: 8,
+                                                padding: '6px 10px',
+                                                borderRadius: 8,
+                                                background: '#f8fafc',
+                                                border: '1px solid #e2e8f0',
+                                                fontSize: 12.5,
+                                                color: '#334155',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 6,
+                                                flexWrap: 'wrap',
+                                            }}
+                                        >
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#d97706', fontWeight: 700 }}>
+                                                <Star size={13} fill="#f59e0b" color="#f59e0b" />
+                                                {don.danhGia.soSao}/5
+                                            </span>
+                                            {don.danhGia.binhLuan ? (
+                                                <span style={{ color: '#475569' }}>
+                                                    “{don.danhGia.binhLuan.length > 90
+                                                        ? `${don.danhGia.binhLuan.slice(0, 90)}...`
+                                                        : don.danhGia.binhLuan}”
+                                                </span>
+                                            ) : (
+                                                <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Không có nhận xét</span>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
@@ -451,6 +545,30 @@ export default function LichSuDonHangPanel() {
                                             >
                                                 <XCircle size={14} />
                                                 <span>Hủy tour</span>
+                                            </button>
+                                        )}
+
+                                        {don.coTheDanhGia && (
+                                            <button
+                                                type="button"
+                                                onClick={() => moHopThoaiDanhGia(don)}
+                                                style={nutDanhGiaNho}
+                                            >
+                                                <Star size={14} fill="#f59e0b" color="#b45309" />
+                                                <span>Đánh giá</span>
+                                            </button>
+                                        )}
+
+                                        {don.daDanhGia && (
+                                            <button
+                                                type="button"
+                                                onClick={() => moHopThoaiDanhGia(don)}
+                                                style={nhanDaDanhGia}
+                                            >
+                                                <CheckCircle2 size={14} />
+                                                <span>
+                                                    {don.danhGia?.soSao ? `${don.danhGia.soSao}★ · ` : ''}Xem / Sửa đánh giá
+                                                </span>
                                             </button>
                                         )}
                                     </div>
@@ -779,6 +897,83 @@ export default function LichSuDonHangPanel() {
                     </div>
                 </div>
             )}
+
+            {/* Hop thoai danh gia tour hoan thanh */}
+            {donDangDanhGia && (
+                <div style={lopNenModal} onClick={() => setDonDangDanhGia(null)}>
+                    <div style={{ ...khungModal, maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
+                        <div style={tieuDeModal}>
+                            <h3 style={{ margin: 0, fontSize: 18, color: '#0f172a' }}>
+                                {donDangDanhGia.daDanhGia ? 'Đánh giá của bạn' : 'Đánh giá chuyến đi'} — Đơn #{donDangDanhGia.maDonHang}
+                            </h3>
+                            <button type="button" onClick={() => setDonDangDanhGia(null)} style={nutDongModal}>
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div style={{ ...oThongTin, marginBottom: 14, fontSize: 13.5 }}>
+                            <div><strong>Tour:</strong> {donDangDanhGia.tenTour}</div>
+                            <div><strong>Khởi hành:</strong> {dinhDangNgay(donDangDanhGia.ngayKhoiHanh)}</div>
+                            {donDangDanhGia.daDanhGia && donDangDanhGia.danhGia?.ngayTao && (
+                                <div><strong>Đánh giá gần nhất:</strong> {dinhDangNgay(donDangDanhGia.danhGia.ngayTao)}</div>
+                            )}
+                        </div>
+
+                        {loiDanhGia && <div style={oBaoLoi}>{loiDanhGia}</div>}
+
+                        <form onSubmit={xuLyGuiDanhGia} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div>
+                                <label style={kieuNhan}>Mức độ hài lòng của bạn *</label>
+                                <div style={{ display: 'flex', gap: 6, padding: '6px 0' }}>
+                                    {[1, 2, 3, 4, 5].map((sao) => (
+                                        <button
+                                            key={sao}
+                                            type="button"
+                                            onClick={() => setSoSaoChon(sao)}
+                                            style={{
+                                                background: 'transparent',
+                                                border: 'none',
+                                                cursor: 'pointer',
+                                                padding: 4,
+                                            }}
+                                            aria-label={`Chọn ${sao} sao`}
+                                        >
+                                            <Star
+                                                size={30}
+                                                fill={sao <= soSaoChon ? '#f59e0b' : 'none'}
+                                                color={sao <= soSaoChon ? '#f59e0b' : '#cbd5e1'}
+                                            />
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label style={kieuNhan}>Nhận xét về tour (tùy chọn)</label>
+                                <textarea
+                                    rows={4}
+                                    maxLength={1000}
+                                    value={noiDungDanhGia}
+                                    onChange={(e) => setNoiDungDanhGia(e.target.value)}
+                                    placeholder="Chia sẻ trải nghiệm về lịch trình, hướng dẫn viên, khách sạn..."
+                                    style={kieuONhap(false)}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                                <button type="button" onClick={() => setDonDangDanhGia(null)} style={nutVienNho}>
+                                    Hủy
+                                </button>
+                                <button type="submit" disabled={dangGuiDanhGia} style={nutChinhDam}>
+                                    {dangGuiDanhGia
+                                        ? (donDangDanhGia.daDanhGia ? 'Đang lưu...' : 'Đang gửi...')
+                                        : (donDangDanhGia.daDanhGia ? 'Lưu thay đổi' : 'Gửi đánh giá')}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -835,6 +1030,18 @@ const nutThanhToanNho = {
     border: '1px solid #16a34a',
     background: '#16a34a',
     color: '#ffffff',
+};
+const nutDanhGiaNho = {
+    ...nutVienNho,
+    border: '1px solid #fde68a',
+    background: '#fffbeb',
+    color: '#b45309',
+};
+const nhanDaDanhGia = {
+    ...nutVienNho,
+    border: '1px solid #bbf7d0',
+    background: '#f0fdf4',
+    color: '#15803d',
 };
 const nutXanhNho = {
     ...nutVienNho,

@@ -1,4 +1,4 @@
-package iuh.fit.backend.service;
+package iuh.fit.backend.service.ai;
 
 import iuh.fit.backend.dto.response.TourDTO;
 import iuh.fit.backend.entity.KhuyenMai;

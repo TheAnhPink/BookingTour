@@ -67,8 +67,18 @@ public class DonHangKhachHangServiceImpl implements DonHangKhachHangService {
                 continue;
             }
 
-            boolean daDanhGia = danhGiaRepository.existsByDonHang_MaDonHang(donHang.getMaDonHang());
+            Optional<DanhGia> danhGiaOpt = danhGiaRepository
+                    .findTopByDonHang_MaDonHangOrderByMaDanhGiaDesc(donHang.getMaDonHang());
+            boolean daDanhGia = danhGiaOpt.isPresent();
             boolean coTheDanhGia = daHoanThanh && !daDanhGia;
+            DanhGiaDTO danhGiaDto = danhGiaOpt.map(dg -> new DanhGiaDTO(
+                    dg.getMaDanhGia(),
+                    donHang.getNguoiDung() != null ? donHang.getNguoiDung().getHoTen() : "Khách hàng",
+                    tour != null ? tour.getTenTour() : "Tour du lịch",
+                    dg.getSoSao(),
+                    dg.getBinhLuan(),
+                    dg.getNgayTao()
+            )).orElse(null);
 
             int tongSoKhach = dsChiTiet.stream()
                     .mapToInt(ct -> laySoAnToan(ct.getSoLuongNguoiLon())
@@ -119,6 +129,7 @@ public class DonHangKhachHangServiceImpl implements DonHangKhachHangService {
                     .daHoanThanh(daHoanThanh)
                     .daDanhGia(daDanhGia)
                     .coTheDanhGia(coTheDanhGia)
+                    .danhGia(danhGiaDto)
                     .build());
         }
 
@@ -176,6 +187,45 @@ public class DonHangKhachHangServiceImpl implements DonHangKhachHangService {
                 daLuu.getMaDanhGia(),
                 donHang.getNguoiDung() != null ? donHang.getNguoiDung().getHoTen() : "Khách hàng",
                 tour.getTenTour(),
+                daLuu.getSoSao(),
+                daLuu.getBinhLuan(),
+                daLuu.getNgayTao()
+        );
+    }
+
+    @Override
+    @Transactional
+    public DanhGiaDTO capNhatDanhGiaDonHang(Long maNguoiDung, Long maDonHang, DanhGiaDonHangRequest yeuCau) {
+        DonHang donHang = timDonCuaKhach(maNguoiDung, maDonHang);
+
+        DanhGia danhGia = danhGiaRepository
+                .findTopByDonHang_MaDonHangOrderByMaDanhGiaDesc(maDonHang)
+                .orElseThrow(() -> new NotFoundException("Đơn hàng này chưa có đánh giá để chỉnh sửa."));
+
+        Map<String, String> loi = new LinkedHashMap<>();
+        Integer soSao = yeuCau != null ? yeuCau.getSoSao() : null;
+        String binhLuan = yeuCau != null && yeuCau.getBinhLuan() != null ? yeuCau.getBinhLuan().trim() : "";
+
+        if (soSao == null || soSao < 1 || soSao > 5) {
+            loi.put("soSao", "Vui lòng chọn số sao từ 1 đến 5.");
+        }
+        if (binhLuan.length() > 1000) {
+            loi.put("binhLuan", "Nội dung đánh giá không được vượt quá 1000 ký tự.");
+        }
+        if (!loi.isEmpty()) {
+            throw new FieldValidationException(loi);
+        }
+
+        danhGia.setSoSao(soSao);
+        danhGia.setBinhLuan(binhLuan);
+        danhGia.setNgayTao(LocalDate.now());
+
+        DanhGia daLuu = danhGiaRepository.save(danhGia);
+        Tour tour = daLuu.getTour();
+        return new DanhGiaDTO(
+                daLuu.getMaDanhGia(),
+                donHang.getNguoiDung() != null ? donHang.getNguoiDung().getHoTen() : "Khách hàng",
+                tour != null ? tour.getTenTour() : "Tour du lịch",
                 daLuu.getSoSao(),
                 daLuu.getBinhLuan(),
                 daLuu.getNgayTao()

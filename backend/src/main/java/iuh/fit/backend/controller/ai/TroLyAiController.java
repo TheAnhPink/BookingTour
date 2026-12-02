@@ -1,9 +1,9 @@
-package iuh.fit.backend.controller.publics;
+package iuh.fit.backend.controller.ai;
 
-import iuh.fit.backend.dto.request.HoiTroLyAiRequest;
-import iuh.fit.backend.dto.response.PhanHoiTroLyAiResponse;
-import iuh.fit.backend.service.KhoVectorRagService;
-import iuh.fit.backend.service.TroLyAiService;
+import iuh.fit.backend.dto.request.ai.HoiTroLyAiRequest;
+import iuh.fit.backend.dto.response.ai.PhanHoiTroLyAiResponse;
+import iuh.fit.backend.service.ai.KhoVectorRagService;
+import iuh.fit.backend.service.ai.TroLyAiService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

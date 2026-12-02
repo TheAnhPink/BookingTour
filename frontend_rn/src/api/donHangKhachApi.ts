@@ -28,3 +28,11 @@ export async function apiGuiDanhGiaDonHang(
   const res = await axiosClient.post(`/customer/don-hang/${maDonHang}/danh-gia`, duLieu);
   return res.data;
 }
+
+export async function apiCapNhatDanhGiaDonHang(
+  maDonHang: number,
+  duLieu: { soSao: number; binhLuan: string }
+) {
+  const res = await axiosClient.put(`/customer/don-hang/${maDonHang}/danh-gia`, duLieu);
+  return res.data;
+}

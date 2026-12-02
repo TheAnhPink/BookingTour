@@ -35,4 +35,5 @@ public class TomTatDonHangKhachResponse {
     private boolean daHoanThanh;
     private boolean daDanhGia;
     private boolean coTheDanhGia;
+    private DanhGiaDTO danhGia;
 }

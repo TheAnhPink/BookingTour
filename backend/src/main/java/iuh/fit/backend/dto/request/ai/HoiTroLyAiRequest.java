@@ -1,4 +1,4 @@
-package iuh.fit.backend.dto.request;
+package iuh.fit.backend.dto.request.ai;
 
 import lombok.Data;
 

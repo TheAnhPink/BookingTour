@@ -15,4 +15,5 @@ public interface DonHangKhachHangService {
     ChiTietDonHangKhachResponse huyDonCuaToi(Long maNguoiDung, Long maDonHang, HuyDonKhachHangRequest yeuCau);
     ChiTietDonHangKhachResponse doiLichDonHang(Long maNguoiDung, Long maDonHang, DoiLichDonHangRequest yeuCau);
     DanhGiaDTO guiDanhGiaDonHang(Long maNguoiDung, Long maDonHang, DanhGiaDonHangRequest yeuCau);
+    DanhGiaDTO capNhatDanhGiaDonHang(Long maNguoiDung, Long maDonHang, DanhGiaDonHangRequest yeuCau);
 }

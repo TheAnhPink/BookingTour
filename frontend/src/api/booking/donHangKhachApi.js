@@ -18,4 +18,12 @@ export const donHangKhachApi = {
         const res = await axiosClient.post(`/customer/don-hang/${maDonHang}/doi-lich`, duLieu);
         return res.data;
     },
+    async guiDanhGiaDonHang(maDonHang, duLieu) {
+        const res = await axiosClient.post(`/customer/don-hang/${maDonHang}/danh-gia`, duLieu);
+        return res.data;
+    },
+    async capNhatDanhGiaDonHang(maDonHang, duLieu) {
+        const res = await axiosClient.put(`/customer/don-hang/${maDonHang}/danh-gia`, duLieu);
+        return res.data;
+    },
 };

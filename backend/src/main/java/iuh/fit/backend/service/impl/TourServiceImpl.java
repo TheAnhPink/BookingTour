@@ -11,7 +11,7 @@ import iuh.fit.backend.entity.Tour;
 import iuh.fit.backend.entity.TrangThaiTour;
 import iuh.fit.backend.exception.NotFoundException;
 import iuh.fit.backend.repository.*;
-import iuh.fit.backend.service.AiService;
+import iuh.fit.backend.service.ai.AiService;
 import iuh.fit.backend.service.TourService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;

@@ -176,6 +176,7 @@ export default function AdminTourScreen() {
       setGeneralError('Trên điện thoại bạn vui lòng dán trực tiếp link ảnh (https://...) vào ô bên dưới.');
       return;
     }
+    // tạo 1 cái html input để chọn ảnh
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/jpeg,image/png,image/webp,image/gif';

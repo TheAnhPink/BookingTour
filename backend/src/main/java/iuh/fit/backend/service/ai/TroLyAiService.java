@@ -1,7 +1,7 @@
-package iuh.fit.backend.service;
+package iuh.fit.backend.service.ai;
 
-import iuh.fit.backend.dto.request.HoiTroLyAiRequest;
-import iuh.fit.backend.dto.response.PhanHoiTroLyAiResponse;
+import iuh.fit.backend.dto.request.ai.HoiTroLyAiRequest;
+import iuh.fit.backend.dto.response.ai.PhanHoiTroLyAiResponse;
 import iuh.fit.backend.dto.response.TourDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

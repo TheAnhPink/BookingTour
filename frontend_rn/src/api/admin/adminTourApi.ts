@@ -85,6 +85,7 @@ export const adminTourApi = {
   },
 
   uploadImage: async (file: any) => {
+    // FormData là đối tượng dùng để đóng gói dữ liệu gửi lên Be theo dạng multipart/form-data
     const formData = new FormData();
     formData.append('file', file);
     const res = await axiosClient.post('/admin/upload/image', formData, {

@@ -29,7 +29,7 @@ public class AdminUploadController {
 
     @Value("${app.imgbb.api-key:}")
     private String imgbbApiKey;
-
+    //RestClient là công cụ của Spring dùng để Be gọi đến một API khác
     private final RestClient restClient = RestClient.create();
 
     @PostMapping("/image")
@@ -37,12 +37,12 @@ public class AdminUploadController {
         if (file == null || file.isEmpty()) {
             throw new RuntimeException("Vui lòng chọn một file ảnh hợp lệ!");
         }
-
+//                            lấy kiểu dữ liệu của file
         String contentType = file.getContentType();
         if (contentType == null || !contentType.toLowerCase().startsWith("image/")) {
             throw new RuntimeException("Chỉ chấp nhận file ảnh (jpg, jpeg, png, webp, gif)!");
         }
-
+        // lấy đuôi file ảnh va kỉm tra
         String ext = resolveExtension(file.getOriginalFilename(), contentType);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
             throw new RuntimeException("Định dạng ảnh không được hỗ trợ! Chỉ chấp nhận: jpg, jpeg, png, webp, gif.");
@@ -51,6 +51,7 @@ public class AdminUploadController {
         // Nếu đã cấu hình API Key ImgBB -> thử đẩy lên ImgBB; nếu ImgBB lỗi/bị chặn thì tự động fallback lưu cục bộ
         if (imgbbApiKey != null && !imgbbApiKey.isBlank()) {
             try {
+//                                gọi hàm up lên imgbb
                 String cloudUrl = uploadToImgBB(file);
                 return ResponseEntity.ok(Map.of(
                         "url", cloudUrl,
@@ -61,11 +62,12 @@ public class AdminUploadController {
             }
         }
 
-        // Fallback khi chưa điền key ImgBB (chạy test / offline): lưu tạm vào thư mục uploads/tours/
+        // Lỗi lưu trên api thì lưu tạm vào thư mục uploads/tours/
         try {
             Files.createDirectories(UPLOAD_DIR);
             String fileName = UUID.randomUUID() + "." + ext;
             Path targetPath = UPLOAD_DIR.resolve(fileName).normalize();
+//                       lấy ảnh từ fe ra,      lưu
             Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
 
             String fileUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -86,6 +88,7 @@ public class AdminUploadController {
     @SuppressWarnings("unchecked")
     private String uploadToImgBB(MultipartFile file) {
         try {
+
             String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
 
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
@@ -95,7 +98,9 @@ public class AdminUploadController {
                     .uri("https://api.imgbb.com/1/upload?key={key}", imgbbApiKey.trim())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(formData)
+//            Gửi request và lấy response
                     .retrieve()
+//            Đọc response thành Map
                     .body(Map.class);
 
             if (response != null && response.get("data") instanceof Map<?, ?> data) {

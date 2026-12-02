@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface DanhGiaRepository extends JpaRepository<DanhGia, Long> {
 
@@ -22,4 +23,6 @@ public interface DanhGiaRepository extends JpaRepository<DanhGia, Long> {
     List<DanhGiaDTO> findByTour_MaTour(@Param("maTour") Long maTour);
 
     boolean existsByDonHang_MaDonHang(Long maDonHang);
+
+    Optional<DanhGia> findTopByDonHang_MaDonHangOrderByMaDanhGiaDesc(Long maDonHang);
 }

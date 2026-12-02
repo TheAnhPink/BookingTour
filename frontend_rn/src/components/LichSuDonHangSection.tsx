@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosClient from '../api/axiosClient';
 import {
+  apiCapNhatDanhGiaDonHang,
   apiChiTietDonHangCuaToi,
   apiDoiLichDonHang,
   apiGuiDanhGiaDonHang,
@@ -106,8 +107,20 @@ export default function LichSuDonHangSection() {
   });
 
   const danhGiaMut = useMutation({
-    mutationFn: ({ maDonHang, soSao, binhLuan }: { maDonHang: number; soSao: number; binhLuan: string }) =>
-      apiGuiDanhGiaDonHang(maDonHang, { soSao, binhLuan }),
+    mutationFn: ({
+      maDonHang,
+      soSao,
+      binhLuan,
+      laChinhSua,
+    }: {
+      maDonHang: number;
+      soSao: number;
+      binhLuan: string;
+      laChinhSua?: boolean;
+    }) =>
+      laChinhSua
+        ? apiCapNhatDanhGiaDonHang(maDonHang, { soSao, binhLuan })
+        : apiGuiDanhGiaDonHang(maDonHang, { soSao, binhLuan }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
       queryClient.invalidateQueries({ queryKey: ['homeData'] });
@@ -259,8 +272,8 @@ export default function LichSuDonHangSection() {
 
   const moHopThoaiDanhGia = (don: any) => {
     setDonDangDanhGia(don);
-    setSoSaoChon(5);
-    setNoiDungDanhGia('');
+    setSoSaoChon(don.danhGia?.soSao || 5);
+    setNoiDungDanhGia(don.danhGia?.binhLuan || '');
     setLoiDanhGia('');
   };
 
@@ -393,16 +406,28 @@ export default function LichSuDonHangSection() {
       return;
     }
 
+    const laChinhSua = Boolean(donDangDanhGia.daDanhGia);
     try {
       await danhGiaMut.mutateAsync({
         maDonHang: donDangDanhGia.maDonHang,
         soSao: soSaoChon,
         binhLuan: noiDungDanhGia.trim(),
+        laChinhSua,
       });
       setDonDangDanhGia(null);
-      hienThongBao('success', 'Cảm ơn bạn đã gửi đánh giá cho chuyến đi!');
+      hienThongBao(
+        'success',
+        laChinhSua
+          ? 'Cập nhật đánh giá thành công!'
+          : 'Cảm ơn bạn đã gửi đánh giá cho chuyến đi!'
+      );
     } catch (err) {
-      setLoiDanhGia(parseAdminError(err, 'Không thể gửi đánh giá lúc này.').message);
+      setLoiDanhGia(
+        parseAdminError(
+          err,
+          laChinhSua ? 'Không thể cập nhật đánh giá lúc này.' : 'Không thể gửi đánh giá lúc này.'
+        ).message
+      );
     }
   };
 
@@ -492,6 +517,16 @@ export default function LichSuDonHangSection() {
               </Text>
               <Text style={styles.giaTien}>{formatPrice(Number(don.thanhTien || 0))}</Text>
 
+              {don.daDanhGia && don.danhGia ? (
+                <View style={styles.oXemTruocDanhGia}>
+                  <Ionicons name="star" size={13} color="#f59e0b" />
+                  <Text style={styles.chuSaoXemTruoc}>{don.danhGia.soSao}/5</Text>
+                  <Text style={styles.chuBinhLuanXemTruoc} numberOfLines={1}>
+                    {don.danhGia.binhLuan ? `“${don.danhGia.binhLuan}”` : 'Không có nhận xét'}
+                  </Text>
+                </View>
+              ) : null}
+
               <View style={styles.hangNut}>
                 {don.trangThai === 'CHO_XU_LY' && (
                   <TouchableOpacity
@@ -542,10 +577,15 @@ export default function LichSuDonHangSection() {
                 )}
 
                 {don.daDanhGia && (
-                  <View style={styles.nhanDaDanhGia}>
+                  <TouchableOpacity
+                    style={styles.nhanDaDanhGia}
+                    onPress={() => moHopThoaiDanhGia(don)}
+                  >
                     <Ionicons name="checkmark-circle" size={13} color="#15803d" />
-                    <Text style={styles.chuDaDanhGia}>Đã đánh giá</Text>
-                  </View>
+                    <Text style={styles.chuDaDanhGia}>
+                      {don.danhGia?.soSao ? `${don.danhGia.soSao}★ · ` : ''}Xem / Sửa
+                    </Text>
+                  </TouchableOpacity>
                 )}
               </View>
             </View>
@@ -911,7 +951,9 @@ export default function LichSuDonHangSection() {
       >
         <View style={styles.manHinhModal}>
           <View style={styles.dauModal}>
-            <Text style={styles.tieuDeModal}>Đánh giá chuyến đi</Text>
+            <Text style={styles.tieuDeModal}>
+              {donDangDanhGia?.daDanhGia ? 'Đánh giá của bạn' : 'Đánh giá chuyến đi'}
+            </Text>
             <TouchableOpacity onPress={() => setDonDangDanhGia(null)} style={styles.nutDong}>
               <Ionicons name="close" size={20} color="#0f172a" />
             </TouchableOpacity>
@@ -924,6 +966,11 @@ export default function LichSuDonHangSection() {
                 <Text style={styles.chuMo}>
                   Đơn #{donDangDanhGia.maDonHang} · Khởi hành: {formatDate(donDangDanhGia.ngayKhoiHanh)}
                 </Text>
+                {donDangDanhGia.daDanhGia && donDangDanhGia.danhGia?.ngayTao ? (
+                  <Text style={styles.chuMo}>
+                    Đánh giá gần nhất: {formatDate(donDangDanhGia.danhGia.ngayTao)}
+                  </Text>
+                ) : null}
               </View>
 
               {loiDanhGia ? (
@@ -961,7 +1008,13 @@ export default function LichSuDonHangSection() {
                 disabled={dangGuiDanhGia}
               >
                 <Text style={styles.chuNutDam}>
-                  {dangGuiDanhGia ? 'Đang gửi...' : 'Gửi đánh giá'}
+                  {dangGuiDanhGia
+                    ? donDangDanhGia.daDanhGia
+                      ? 'Đang lưu...'
+                      : 'Đang gửi...'
+                    : donDangDanhGia.daDanhGia
+                      ? 'Lưu thay đổi'
+                      : 'Gửi đánh giá'}
                 </Text>
               </TouchableOpacity>
             </ScrollView>
@@ -1254,9 +1307,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
     backgroundColor: '#f0fdf4',
   },
   chuDaDanhGia: { fontSize: 12, fontWeight: '600', color: '#15803d' },
+  oXemTruocDanhGia: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    marginTop: 2,
+  },
+  chuSaoXemTruoc: { fontSize: 12, fontWeight: '700', color: '#d97706' },
+  chuBinhLuanXemTruoc: { flex: 1, fontSize: 12, color: '#475569' },
   hangSao: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -61,4 +61,13 @@ public class DonHangKhachHangController {
         Long maNguoiDung = SecurityUtils.getCurrentUserId();
         return ResponseEntity.ok(donHangKhachHangService.guiDanhGiaDonHang(maNguoiDung, maDonHang, yeuCau));
     }
+
+    @PutMapping("/{maDonHang}/danh-gia")
+    public ResponseEntity<DanhGiaDTO> capNhatDanhGia(
+            @PathVariable Long maDonHang,
+            @RequestBody DanhGiaDonHangRequest yeuCau
+    ) {
+        Long maNguoiDung = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(donHangKhachHangService.capNhatDanhGiaDonHang(maNguoiDung, maDonHang, yeuCau));
+    }
 }

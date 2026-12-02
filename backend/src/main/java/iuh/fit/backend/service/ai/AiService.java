@@ -1,4 +1,4 @@
-package iuh.fit.backend.service;
+package iuh.fit.backend.service.ai;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
