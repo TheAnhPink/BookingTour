@@ -41,104 +41,104 @@ public class AdminOrderServiceImpl implements AdminOrderService {
     @Override
     @Transactional(readOnly = true)
     public Page<AdminOrderSummaryResponse> getOrders(String tuKhoa, String trangThai, Boolean daHoanTien, int trang, int size) {
-        String keyword = (tuKhoa != null && !tuKhoa.trim().isEmpty()) ? tuKhoa.trim() : null;
-        TrangThaiDonHang statusEnum = parseTrangThai(trangThai);
-        int pageIndex = Math.max(trang, 0);
-        int pageSize = Math.min(Math.max(size, 1), 100);
+        String tuKhoaLoc = (tuKhoa != null && !tuKhoa.trim().isEmpty()) ? tuKhoa.trim() : null;
+        TrangThaiDonHang trangThaiEnum = docTrangThai(trangThai);
+        int soTrang = Math.max(trang, 0);
+        int kichThuoc = Math.min(Math.max(size, 1), 100);
 
-        Pageable pageable = PageRequest.of(pageIndex, pageSize, Sort.by(Sort.Direction.DESC, "maDonHang"));
-        return donHangRepository.searchAdminOrders(keyword, statusEnum, daHoanTien, pageable)
-                .map(this::toSummaryResponse);
+        Pageable phanTrang = PageRequest.of(soTrang, kichThuoc, Sort.by(Sort.Direction.DESC, "maDonHang"));
+        return donHangRepository.searchAdminOrders(tuKhoaLoc, trangThaiEnum, daHoanTien, phanTrang)
+                .map(this::chuyenSangTomTat);
     }
 
     @Override
     @Transactional(readOnly = true)
     public AdminOrderDetailResponse getOrderDetail(Long maDonHang) {
-        DonHang donHang = findDonHangOrThrow(maDonHang);
-        return toDetailResponse(donHang);
+        DonHang donHang = timDonHangHoacBaoLoi(maDonHang);
+        return chuyenSangChiTiet(donHang);
     }
 
     @Override
     @Transactional
-    public AdminOrderDetailResponse cancelOrder(Long maDonHang, AdminCancelOrderRequest req) {
-        DonHang donHang = findDonHangOrThrow(maDonHang);
+    public AdminOrderDetailResponse cancelOrder(Long maDonHang, AdminCancelOrderRequest yeuCau) {
+        DonHang donHang = timDonHangHoacBaoLoi(maDonHang);
 
         if (donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
             throw new RuntimeException("Không thể hủy đơn đặt tour đã hủy hoặc đã khởi hành");
         }
 
-        LocalDateTime earliestDeparture = findEarliestDeparture(donHang);
-        if (earliestDeparture != null && !earliestDeparture.isAfter(LocalDateTime.now())) {
+        LocalDateTime ngayKhoiHanhSomNhat = timNgayKhoiHanhSomNhat(donHang);
+        if (ngayKhoiHanhSomNhat != null && !ngayKhoiHanhSomNhat.isAfter(LocalDateTime.now())) {
             throw new RuntimeException("Không thể hủy đơn đặt tour đã hủy hoặc đã khởi hành");
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        donHang.setNgayHuy(now);
+        donHang.setNgayHuy(LocalDateTime.now());
 
-        boolean mienPhiPhat = Boolean.TRUE.equals(req.getMienPhiPhat());
+        boolean mienPhiPhat = Boolean.TRUE.equals(yeuCau.getMienPhiPhat());
         BigDecimal tienPhatHuy;
-        if (mienPhiPhat || earliestDeparture == null) {
+        if (mienPhiPhat || ngayKhoiHanhSomNhat == null) {
             tienPhatHuy = BigDecimal.ZERO;
         } else {
-            tienPhatHuy = donHang.tinhPhiHuyTour(earliestDeparture.toLocalDate());
+            tienPhatHuy = donHang.tinhPhiHuyTour(ngayKhoiHanhSomNhat.toLocalDate());
         }
 
         BigDecimal thanhTien = donHang.getThanhTien() != null ? donHang.getThanhTien() : BigDecimal.ZERO;
         BigDecimal soTienHoan = thanhTien.subtract(tienPhatHuy).max(BigDecimal.ZERO);
 
-        String bank = trimToNull(req.getNganHangHoanTien());
-        String owner = trimToNull(req.getTenChuTaiKhoan());
-        String account = trimToNull(req.getSoTaiKhoanHoanTien());
+        String nganHang = catChuoiHoacNull(yeuCau.getNganHangHoanTien());
+        String chuTaiKhoan = catChuoiHoacNull(yeuCau.getTenChuTaiKhoan());
+        String soTaiKhoan = catChuoiHoacNull(yeuCau.getSoTaiKhoanHoanTien());
 
+        // neu co tien hoan thi bat buoc phai co thong tin tai khoan nhan
         if (soTienHoan.compareTo(BigDecimal.ZERO) > 0) {
-            Map<String, String> fieldErrors = new LinkedHashMap<>();
-            if (bank == null) {
-                fieldErrors.put("nganHangHoanTien", "Vui lòng chọn hoặc nhập ngân hàng hoàn tiền");
+            Map<String, String> loiTruong = new LinkedHashMap<>();
+            if (nganHang == null) {
+                loiTruong.put("nganHangHoanTien", "Vui lòng chọn hoặc nhập ngân hàng hoàn tiền");
             }
-            if (owner == null) {
-                fieldErrors.put("tenChuTaiKhoan", "Vui lòng nhập tên chủ tài khoản nhận hoàn tiền");
+            if (chuTaiKhoan == null) {
+                loiTruong.put("tenChuTaiKhoan", "Vui lòng nhập tên chủ tài khoản nhận hoàn tiền");
             }
-            if (account == null) {
-                fieldErrors.put("soTaiKhoanHoanTien", "Vui lòng nhập số tài khoản nhận hoàn tiền");
+            if (soTaiKhoan == null) {
+                loiTruong.put("soTaiKhoanHoanTien", "Vui lòng nhập số tài khoản nhận hoàn tiền");
             }
-            if (!fieldErrors.isEmpty()) {
-                throw new FieldValidationException(fieldErrors);
+            if (!loiTruong.isEmpty()) {
+                throw new FieldValidationException(loiTruong);
             }
         }
 
         donHang.setTrangThai(TrangThaiDonHang.DA_HUY);
-        donHang.setLyDoHuy(trimToNull(req.getLyDoHuy()));
+        donHang.setLyDoHuy(catChuoiHoacNull(yeuCau.getLyDoHuy()));
         donHang.setTienPhatHuy(tienPhatHuy);
-        donHang.setNganHangHoanTien(bank);
-        donHang.setTenChuTaiKhoan(owner);
-        donHang.setSoTaiKhoanHoanTien(account);
+        donHang.setNganHangHoanTien(nganHang);
+        donHang.setTenChuTaiKhoan(chuTaiKhoan);
+        donHang.setSoTaiKhoanHoanTien(soTaiKhoan);
         donHang.setDaHoanTien(false);
 
-        // Hoàn trả số chỗ trống về lịch khởi hành tương ứng
-        List<ChiTietDonHang> chiTiets = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
-        for (ChiTietDonHang ct : chiTiets) {
-            LichKhoiHanh lkh = ct.getLichKhoiHanh();
-            int tongSoKhach = ct.tinhTongSoLuongHanhKhach();
-            if (lkh != null && tongSoKhach > 0) {
-                lkh.hoanTraSoChoConLai(tongSoKhach);
-                lichKhoiHanhRepository.save(lkh);
+        // tra lai so cho cho lich khoi hanh
+        List<ChiTietDonHang> dsChiTiet = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
+        for (ChiTietDonHang chiTiet : dsChiTiet) {
+            LichKhoiHanh lichKhoiHanh = chiTiet.getLichKhoiHanh();
+            int tongSoKhach = chiTiet.tinhTongSoLuongHanhKhach();
+            if (lichKhoiHanh != null && tongSoKhach > 0) {
+                lichKhoiHanh.hoanTraSoChoConLai(tongSoKhach);
+                lichKhoiHanhRepository.save(lichKhoiHanh);
             }
         }
 
-        DonHang saved = donHangRepository.save(donHang);
-        return toDetailResponse(saved);
+        DonHang donDaLuu = donHangRepository.save(donHang);
+        return chuyenSangChiTiet(donDaLuu);
     }
 
     @Override
     @Transactional
     public AdminOrderDetailResponse confirmRefund(Long maDonHang) {
-        DonHang donHang = findDonHangOrThrow(maDonHang);
+        DonHang donHang = timDonHangHoacBaoLoi(maDonHang);
 
         if (donHang.getTrangThai() != TrangThaiDonHang.DA_HUY) {
             throw new RuntimeException("Chỉ có thể xác nhận hoàn tiền cho đơn hàng đã hủy");
         }
 
-        BigDecimal soTienHoan = calcSoTienHoan(donHang);
+        BigDecimal soTienHoan = tinhSoTienHoan(donHang);
         if (soTienHoan.compareTo(BigDecimal.ZERO) <= 0) {
             throw new RuntimeException("Đơn hàng này không phát sinh số tiền cần hoàn");
         }
@@ -148,16 +148,16 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         }
 
         donHang.setDaHoanTien(true);
-        DonHang saved = donHangRepository.save(donHang);
-        return toDetailResponse(saved);
+        DonHang donDaLuu = donHangRepository.save(donHang);
+        return chuyenSangChiTiet(donDaLuu);
     }
 
-    private DonHang findDonHangOrThrow(Long maDonHang) {
+    private DonHang timDonHangHoacBaoLoi(Long maDonHang) {
         return donHangRepository.findById(maDonHang)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng với mã: " + maDonHang));
     }
 
-    private TrangThaiDonHang parseTrangThai(String trangThai) {
+    private TrangThaiDonHang docTrangThai(String trangThai) {
         if (trangThai == null || trangThai.trim().isEmpty()) {
             return null;
         }
@@ -168,7 +168,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         }
     }
 
-    private String getTenTrangThai(TrangThaiDonHang trangThai) {
+    private String layTenTrangThai(TrangThaiDonHang trangThai) {
         if (trangThai == null) return "";
         return switch (trangThai) {
             case CHO_XU_LY -> "Chờ xử lý";
@@ -177,12 +177,12 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         };
     }
 
-    private LocalDateTime findEarliestDeparture(DonHang donHang) {
-        List<ChiTietDonHang> chiTiets = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
-        if (chiTiets.isEmpty()) {
+    private LocalDateTime timNgayKhoiHanhSomNhat(DonHang donHang) {
+        List<ChiTietDonHang> dsChiTiet = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
+        if (dsChiTiet.isEmpty()) {
             return null;
         }
-        return chiTiets.stream()
+        return dsChiTiet.stream()
                 .map(ChiTietDonHang::getLichKhoiHanh)
                 .filter(Objects::nonNull)
                 .map(LichKhoiHanh::getNgayKhoiHanh)
@@ -191,7 +191,7 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 .orElse(null);
     }
 
-    private BigDecimal calcSoTienHoan(DonHang donHang) {
+    private BigDecimal tinhSoTienHoan(DonHang donHang) {
         if (donHang.getTrangThai() != TrangThaiDonHang.DA_HUY) {
             return BigDecimal.ZERO;
         }
@@ -200,61 +200,62 @@ public class AdminOrderServiceImpl implements AdminOrderService {
         return thanhTien.subtract(tienPhat).max(BigDecimal.ZERO);
     }
 
-    private boolean canCancelOrder(DonHang donHang, LocalDateTime earliestDeparture) {
+    private boolean kiemTraCoTheHuy(DonHang donHang, LocalDateTime ngayKhoiHanhSomNhat) {
         if (donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
             return false;
         }
-        return earliestDeparture == null || earliestDeparture.isAfter(LocalDateTime.now());
+        return ngayKhoiHanhSomNhat == null || ngayKhoiHanhSomNhat.isAfter(LocalDateTime.now());
     }
 
-    private String buildVietQrUrl(DonHang donHang, BigDecimal soTienHoan) {
+    // tao link ma QR de admin quet chuyen khoan hoan tien cho khach
+    private String taoLinkQrHoanTien(DonHang donHang, BigDecimal soTienHoan) {
         if (donHang.getTrangThai() != TrangThaiDonHang.DA_HUY) return null;
         if (soTienHoan == null || soTienHoan.compareTo(BigDecimal.ZERO) <= 0) return null;
 
-        String bank = trimToNull(donHang.getNganHangHoanTien());
-        String account = trimToNull(donHang.getSoTaiKhoanHoanTien());
-        if (bank == null || account == null) return null;
+        String nganHang = catChuoiHoacNull(donHang.getNganHangHoanTien());
+        String soTaiKhoan = catChuoiHoacNull(donHang.getSoTaiKhoanHoanTien());
+        if (nganHang == null || soTaiKhoan == null) return null;
 
-        String cleanBank = bank.replaceAll("\\s+", "");
-        String cleanAccount = account.replaceAll("\\s+", "");
-        long amount = soTienHoan.longValue();
-        String addInfo = urlEncode("Hoan tien don " + donHang.getMaDonHang());
-        String owner = trimToNull(donHang.getTenChuTaiKhoan());
+        String maNganHang = nganHang.replaceAll("\\s+", "");
+        String taiKhoanSach = soTaiKhoan.replaceAll("\\s+", "");
+        long soTien = soTienHoan.longValue();
+        String noiDungChuyen = maHoaUrl("Hoan tien don " + donHang.getMaDonHang());
+        String chuTaiKhoan = catChuoiHoacNull(donHang.getTenChuTaiKhoan());
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("https://img.vietqr.io/image/")
-                .append(urlEncode(cleanBank))
+        StringBuilder link = new StringBuilder();
+        link.append("https://img.vietqr.io/image/")
+                .append(maHoaUrl(maNganHang))
                 .append("-")
-                .append(urlEncode(cleanAccount))
+                .append(maHoaUrl(taiKhoanSach))
                 .append("-compact2.png?amount=")
-                .append(amount)
+                .append(soTien)
                 .append("&addInfo=")
-                .append(addInfo);
+                .append(noiDungChuyen);
 
-        if (owner != null) {
-            sb.append("&accountName=").append(urlEncode(owner));
+        if (chuTaiKhoan != null) {
+            link.append("&accountName=").append(maHoaUrl(chuTaiKhoan));
         }
-        return sb.toString();
+        return link.toString();
     }
 
-    private String urlEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    private String maHoaUrl(String giaTri) {
+        return URLEncoder.encode(giaTri, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private String trimToNull(String value) {
-        if (value == null) return null;
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+    private String catChuoiHoacNull(String giaTri) {
+        if (giaTri == null) return null;
+        String daCat = giaTri.trim();
+        return daCat.isEmpty() ? null : daCat;
     }
 
-    private AdminOrderSummaryResponse toSummaryResponse(DonHang d) {
-        NguoiDung u = d.getNguoiDung();
-        List<ChiTietDonHang> chiTiets = chiTietDonHangRepository.findByDonHang_MaDonHang(d.getMaDonHang());
+    private AdminOrderSummaryResponse chuyenSangTomTat(DonHang donHang) {
+        NguoiDung khachHang = donHang.getNguoiDung();
+        List<ChiTietDonHang> dsChiTiet = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
 
-        int tongSoKhach = chiTiets.stream().mapToInt(ChiTietDonHang::tinhTongSoLuongHanhKhach).sum();
-        LocalDateTime earliestDeparture = findEarliestDeparture(d);
+        int tongSoKhach = dsChiTiet.stream().mapToInt(ChiTietDonHang::tinhTongSoLuongHanhKhach).sum();
+        LocalDateTime ngayKhoiHanhSomNhat = timNgayKhoiHanhSomNhat(donHang);
 
-        String tenTour = chiTiets.stream()
+        String tenTour = dsChiTiet.stream()
                 .map(ChiTietDonHang::getLichKhoiHanh)
                 .filter(Objects::nonNull)
                 .map(LichKhoiHanh::getTour)
@@ -265,57 +266,57 @@ public class AdminOrderServiceImpl implements AdminOrderService {
                 .reduce((a, b) -> a + ", " + b)
                 .orElse("Chưa xác định");
 
-        BigDecimal soTienHoan = calcSoTienHoan(d);
-        boolean daHoanTien = Boolean.TRUE.equals(d.getDaHoanTien());
-        boolean canHoanTien = d.getTrangThai() == TrangThaiDonHang.DA_HUY
+        BigDecimal soTienHoan = tinhSoTienHoan(donHang);
+        boolean daHoanTien = Boolean.TRUE.equals(donHang.getDaHoanTien());
+        boolean canHoanTien = donHang.getTrangThai() == TrangThaiDonHang.DA_HUY
                 && soTienHoan.compareTo(BigDecimal.ZERO) > 0
                 && !daHoanTien;
 
         return AdminOrderSummaryResponse.builder()
-                .maDonHang(d.getMaDonHang())
-                .ngayDat(d.getNgayDat())
-                .tenKhachHang(u != null ? u.getHoTen() : null)
-                .emailKhachHang(u != null ? u.getEmail() : null)
-                .soDienThoaiKhachHang(u != null ? u.getSoDienThoai() : null)
+                .maDonHang(donHang.getMaDonHang())
+                .ngayDat(donHang.getNgayDat())
+                .tenKhachHang(khachHang != null ? khachHang.getHoTen() : null)
+                .emailKhachHang(khachHang != null ? khachHang.getEmail() : null)
+                .soDienThoaiKhachHang(khachHang != null ? khachHang.getSoDienThoai() : null)
                 .tenTour(tenTour)
-                .ngayKhoiHanh(earliestDeparture)
+                .ngayKhoiHanh(ngayKhoiHanhSomNhat)
                 .tongSoKhach(tongSoKhach)
-                .tongTien(d.getTongTien())
-                .tienGiam(d.getTienGiam())
-                .thanhTien(d.getThanhTien())
-                .trangThai(d.getTrangThai() != null ? d.getTrangThai().name() : null)
-                .tenTrangThai(getTenTrangThai(d.getTrangThai()))
-                .tienPhatHuy(d.getTienPhatHuy())
+                .tongTien(donHang.getTongTien())
+                .tienGiam(donHang.getTienGiam())
+                .thanhTien(donHang.getThanhTien())
+                .trangThai(donHang.getTrangThai() != null ? donHang.getTrangThai().name() : null)
+                .tenTrangThai(layTenTrangThai(donHang.getTrangThai()))
+                .tienPhatHuy(donHang.getTienPhatHuy())
                 .soTienHoan(soTienHoan)
                 .daHoanTien(daHoanTien)
-                .coTheHuy(canCancelOrder(d, earliestDeparture))
+                .coTheHuy(kiemTraCoTheHuy(donHang, ngayKhoiHanhSomNhat))
                 .canHoanTien(canHoanTien)
                 .build();
     }
 
-    private AdminOrderDetailResponse toDetailResponse(DonHang d) {
-        NguoiDung u = d.getNguoiDung();
-        LocalDateTime earliestDeparture = findEarliestDeparture(d);
-        boolean coTheHuy = canCancelOrder(d, earliestDeparture);
+    private AdminOrderDetailResponse chuyenSangChiTiet(DonHang donHang) {
+        NguoiDung khachHang = donHang.getNguoiDung();
+        LocalDateTime ngayKhoiHanhSomNhat = timNgayKhoiHanhSomNhat(donHang);
+        boolean coTheHuy = kiemTraCoTheHuy(donHang, ngayKhoiHanhSomNhat);
 
         String lyDoKhongTheHuy = null;
         if (!coTheHuy) {
-            if (d.getTrangThai() == TrangThaiDonHang.DA_HUY) {
+            if (donHang.getTrangThai() == TrangThaiDonHang.DA_HUY) {
                 lyDoKhongTheHuy = "Đơn đặt tour đã được hủy trước đó.";
             } else {
                 lyDoKhongTheHuy = "Tour đã đến hoặc qua thời gian khởi hành nên không thể hủy.";
             }
         }
 
-        // Tính dự kiến phí phạt nếu hủy ngay hôm nay
+        // tinh truoc phi phat neu huy hom nay
         Long soNgayTruocKhoiHanh = null;
         Integer phanTramPhatDuKien = null;
         BigDecimal duKienPhiPhat = BigDecimal.ZERO;
-        BigDecimal thanhTien = d.getThanhTien() != null ? d.getThanhTien() : BigDecimal.ZERO;
+        BigDecimal thanhTien = donHang.getThanhTien() != null ? donHang.getThanhTien() : BigDecimal.ZERO;
         BigDecimal duKienTienHoan = thanhTien;
 
-        if (earliestDeparture != null) {
-            soNgayTruocKhoiHanh = ChronoUnit.DAYS.between(LocalDate.now(), earliestDeparture.toLocalDate());
+        if (ngayKhoiHanhSomNhat != null) {
+            soNgayTruocKhoiHanh = ChronoUnit.DAYS.between(LocalDate.now(), ngayKhoiHanhSomNhat.toLocalDate());
             if (soNgayTruocKhoiHanh >= 30) {
                 phanTramPhatDuKien = 0;
                 duKienPhiPhat = BigDecimal.ZERO;
@@ -329,100 +330,101 @@ public class AdminOrderServiceImpl implements AdminOrderService {
             duKienTienHoan = thanhTien.subtract(duKienPhiPhat).max(BigDecimal.ZERO);
         }
 
-        BigDecimal soTienHoan = calcSoTienHoan(d);
-        boolean daHoanTien = Boolean.TRUE.equals(d.getDaHoanTien());
-        boolean canHoanTien = d.getTrangThai() == TrangThaiDonHang.DA_HUY
+        BigDecimal soTienHoan = tinhSoTienHoan(donHang);
+        boolean daHoanTien = Boolean.TRUE.equals(donHang.getDaHoanTien());
+        boolean canHoanTien = donHang.getTrangThai() == TrangThaiDonHang.DA_HUY
                 && soTienHoan.compareTo(BigDecimal.ZERO) > 0
                 && !daHoanTien;
 
-        List<ChiTietDonHang> chiTiets = chiTietDonHangRepository.findByDonHang_MaDonHang(d.getMaDonHang());
-        List<AdminOrderDetailResponse.ChiTietItem> chiTietItems = chiTiets
+        List<ChiTietDonHang> dsChiTiet = chiTietDonHangRepository.findByDonHang_MaDonHang(donHang.getMaDonHang());
+        List<AdminOrderDetailResponse.ChiTietItem> dsChiTietTraVe = dsChiTiet
                 .stream()
-                .map(ct -> {
-                    LichKhoiHanh lkh = ct.getLichKhoiHanh();
-                    Tour tour = lkh != null ? lkh.getTour() : null;
-                    KhachSan ks = lkh != null ? lkh.getKhachSan() : null;
+                .map(chiTiet -> {
+                    LichKhoiHanh lichKhoiHanh = chiTiet.getLichKhoiHanh();
+                    Tour tour = lichKhoiHanh != null ? lichKhoiHanh.getTour() : null;
+                    KhachSan khachSan = lichKhoiHanh != null ? lichKhoiHanh.getKhachSan() : null;
 
-                    List<HanhKhach> hanhKhachList = hanhKhachRepository.findByChiTietDonHang_MaChiTiet(ct.getMaChiTiet());
-                    List<AdminOrderDetailResponse.HanhKhachItem> hkItems = hanhKhachList
+                    List<HanhKhach> dsHanhKhach = hanhKhachRepository.findByChiTietDonHang_MaChiTiet(chiTiet.getMaChiTiet());
+                    List<AdminOrderDetailResponse.HanhKhachItem> dsHanhKhachTraVe = dsHanhKhach
                             .stream()
-                            .map(hk -> AdminOrderDetailResponse.HanhKhachItem.builder()
-                                    .maHanhKhach(hk.getMaHanhKhach())
-                                    .hoTen(hk.getHoTen())
-                                    .loaiHanhKhach(hk.getLoaiHanhKhach() != null ? hk.getLoaiHanhKhach().name() : null)
-                                    .ngaySinh(hk.getNgaySinh())
-                                    .gioiTinh(hk.getGioiTinh())
-                                    .cccdHoChieu(hk.getCccdHoChieu())
+                            .map(hanhKhach -> AdminOrderDetailResponse.HanhKhachItem.builder()
+                                    .maHanhKhach(hanhKhach.getMaHanhKhach())
+                                    .hoTen(hanhKhach.getHoTen())
+                                    .loaiHanhKhach(hanhKhach.getLoaiHanhKhach() != null ? hanhKhach.getLoaiHanhKhach().name() : null)
+                                    .ngaySinh(hanhKhach.getNgaySinh())
+                                    .gioiTinh(hanhKhach.getGioiTinh())
+                                    .cccdHoChieu(hanhKhach.getCccdHoChieu())
                                     .build())
                             .toList();
 
                     return AdminOrderDetailResponse.ChiTietItem.builder()
-                            .maChiTiet(ct.getMaChiTiet())
+                            .maChiTiet(chiTiet.getMaChiTiet())
                             .maTour(tour != null ? tour.getMaTour() : null)
                             .tenTour(tour != null ? tour.getTenTour() : null)
                             .anhTour(tour != null ? tour.getHinhAnhChinh() : null)
-                            .maLichKhoiHanh(lkh != null ? lkh.getMaLichKhoiHanh() : null)
-                            .ngayKhoiHanh(lkh != null ? lkh.getNgayKhoiHanh() : null)
-                            .ngayKetThuc(lkh != null ? lkh.getNgayKetThuc() : null)
-                            .tenKhachSan(ks != null ? ks.getTenKhachSan() : null)
-                            .soLuongNguoiLon(ct.getSoLuongNguoiLon())
-                            .soLuongTreEm(ct.getSoLuongTreEm())
-                            .soLuongEmBe(ct.getSoLuongEmBe())
-                            .donGiaNguoiLon(ct.getDonGiaNguoiLon())
-                            .donGiaTreEm(ct.getDonGiaTreEm())
-                            .donGiaEmBe(ct.getDonGiaEmBe())
-                            .thanhTienChiTiet(ct.tinhTongTienChiTiet())
-                            .ghiChu(ct.getGhiChu())
-                            .hanhKhachs(hkItems)
+                            .maLichKhoiHanh(lichKhoiHanh != null ? lichKhoiHanh.getMaLichKhoiHanh() : null)
+                            .ngayKhoiHanh(lichKhoiHanh != null ? lichKhoiHanh.getNgayKhoiHanh() : null)
+                            .ngayKetThuc(lichKhoiHanh != null ? lichKhoiHanh.getNgayKetThuc() : null)
+                            .tenKhachSan(khachSan != null ? khachSan.getTenKhachSan() : null)
+                            .soLuongNguoiLon(chiTiet.getSoLuongNguoiLon())
+                            .soLuongTreEm(chiTiet.getSoLuongTreEm())
+                            .soLuongEmBe(chiTiet.getSoLuongEmBe())
+                            .donGiaNguoiLon(chiTiet.getDonGiaNguoiLon())
+                            .donGiaTreEm(chiTiet.getDonGiaTreEm())
+                            .donGiaEmBe(chiTiet.getDonGiaEmBe())
+                            .thanhTienChiTiet(chiTiet.tinhTongTienChiTiet())
+                            .ghiChu(chiTiet.getGhiChu())
+                            .hanhKhachs(dsHanhKhachTraVe)
                             .build();
                 })
                 .toList();
 
-        List<AdminOrderDetailResponse.ThanhToanItem> thanhToanItems = thanhToanRepository.findAllByDonHang_MaDonHang(d.getMaDonHang())
+        List<AdminOrderDetailResponse.ThanhToanItem> dsThanhToanTraVe = thanhToanRepository
+                .findAllByDonHang_MaDonHang(donHang.getMaDonHang())
                 .stream()
                 .sorted(Comparator.comparing(ThanhToan::getThoiGian, Comparator.nullsLast(Comparator.reverseOrder())))
-                .map(tt -> AdminOrderDetailResponse.ThanhToanItem.builder()
-                        .maThanhToan(tt.getMaThanhToan())
-                        .phuongThuc(tt.getPhuongThuc())
-                        .maGiaoDich(tt.getMaGiaoDich())
-                        .soTien(tt.getSoTien())
-                        .trangThai(tt.getTrangThai())
-                        .thoiGian(tt.getThoiGian())
+                .map(thanhToan -> AdminOrderDetailResponse.ThanhToanItem.builder()
+                        .maThanhToan(thanhToan.getMaThanhToan())
+                        .phuongThuc(thanhToan.getPhuongThuc())
+                        .maGiaoDich(thanhToan.getMaGiaoDich())
+                        .soTien(thanhToan.getSoTien())
+                        .trangThai(thanhToan.getTrangThai())
+                        .thoiGian(thanhToan.getThoiGian())
                         .build())
                 .toList();
 
         return AdminOrderDetailResponse.builder()
-                .maDonHang(d.getMaDonHang())
-                .ngayDat(d.getNgayDat())
-                .tongTien(d.getTongTien())
-                .tienGiam(d.getTienGiam())
-                .thanhTien(d.getThanhTien())
-                .trangThai(d.getTrangThai() != null ? d.getTrangThai().name() : null)
-                .tenTrangThai(getTenTrangThai(d.getTrangThai()))
-                .ghiChu(d.getGhiChu())
-                .maCodeKhuyenMai(d.getKhuyenMai() != null ? d.getKhuyenMai().getTenChuongTrinh() : null)
-                .maNguoiDung(u != null ? u.getMaNguoiDung() : null)
-                .tenKhachHang(u != null ? u.getHoTen() : null)
-                .emailKhachHang(u != null ? u.getEmail() : null)
-                .soDienThoaiKhachHang(u != null ? u.getSoDienThoai() : null)
-                .ngayHuy(d.getNgayHuy())
-                .lyDoHuy(d.getLyDoHuy())
-                .tienPhatHuy(d.getTienPhatHuy())
+                .maDonHang(donHang.getMaDonHang())
+                .ngayDat(donHang.getNgayDat())
+                .tongTien(donHang.getTongTien())
+                .tienGiam(donHang.getTienGiam())
+                .thanhTien(donHang.getThanhTien())
+                .trangThai(donHang.getTrangThai() != null ? donHang.getTrangThai().name() : null)
+                .tenTrangThai(layTenTrangThai(donHang.getTrangThai()))
+                .ghiChu(donHang.getGhiChu())
+                .maCodeKhuyenMai(donHang.getKhuyenMai() != null ? donHang.getKhuyenMai().getTenChuongTrinh() : null)
+                .maNguoiDung(khachHang != null ? khachHang.getMaNguoiDung() : null)
+                .tenKhachHang(khachHang != null ? khachHang.getHoTen() : null)
+                .emailKhachHang(khachHang != null ? khachHang.getEmail() : null)
+                .soDienThoaiKhachHang(khachHang != null ? khachHang.getSoDienThoai() : null)
+                .ngayHuy(donHang.getNgayHuy())
+                .lyDoHuy(donHang.getLyDoHuy())
+                .tienPhatHuy(donHang.getTienPhatHuy())
                 .soTienHoan(soTienHoan)
-                .nganHangHoanTien(d.getNganHangHoanTien())
-                .tenChuTaiKhoan(d.getTenChuTaiKhoan())
-                .soTaiKhoanHoanTien(d.getSoTaiKhoanHoanTien())
+                .nganHangHoanTien(donHang.getNganHangHoanTien())
+                .tenChuTaiKhoan(donHang.getTenChuTaiKhoan())
+                .soTaiKhoanHoanTien(donHang.getSoTaiKhoanHoanTien())
                 .daHoanTien(daHoanTien)
                 .canHoanTien(canHoanTien)
-                .qrHoanTienUrl(buildVietQrUrl(d, soTienHoan))
+                .qrHoanTienUrl(taoLinkQrHoanTien(donHang, soTienHoan))
                 .coTheHuy(coTheHuy)
                 .lyDoKhongTheHuy(lyDoKhongTheHuy)
                 .soNgayTruocKhoiHanh(soNgayTruocKhoiHanh)
                 .phanTramPhatDuKien(phanTramPhatDuKien)
                 .duKienPhiPhat(duKienPhiPhat)
                 .duKienTienHoan(duKienTienHoan)
-                .chiTietDonHangs(chiTietItems)
-                .thanhToans(thanhToanItems)
+                .chiTietDonHangs(dsChiTietTraVe)
+                .thanhToans(dsThanhToanTraVe)
                 .build();
     }
 }

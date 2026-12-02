@@ -27,19 +27,21 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
     @Override
     @Transactional(readOnly = true)
     public AdminDashboardResponse getDashboard(Integer nam) {
-        LocalDateTime now = LocalDateTime.now();
-        int currentYear = now.getYear();
-        int currentMonth = now.getMonthValue();
-        int selectedYear = (nam != null && nam >= 2000 && nam <= 2100) ? nam : currentYear;
+        LocalDateTime hienTai = LocalDateTime.now();
+        int namHienTai = hienTai.getYear();
+        int thangHienTai = hienTai.getMonthValue();
+        int namDuocChon = (nam != null && nam >= 2000 && nam <= 2100) ? nam : namHienTai;
 
-        List<DonHang> allOrders = donHangRepository.findAll();
-        List<ChiTietDonHang> allDetails = chiTietDonHangRepository.findAll();
+        List<DonHang> tatCaDonHang = donHangRepository.findAll();
+        List<ChiTietDonHang> tatCaChiTiet = chiTietDonHangRepository.findAll();
 
-        // Nhom chi tiet theo ma don hang de tra cuu nhanh
-        Map<Long, List<ChiTietDonHang>> detailsByOrderId = new HashMap<>();
-        for (ChiTietDonHang ct : allDetails) {
-            if (ct.getDonHang() != null && ct.getDonHang().getMaDonHang() != null) {
-                detailsByOrderId.computeIfAbsent(ct.getDonHang().getMaDonHang(), k -> new ArrayList<>()).add(ct);
+        // gom chi tiet theo ma don de do phai query lai nhieu lan
+        Map<Long, List<ChiTietDonHang>> chiTietTheoDon = new HashMap<>();
+        for (ChiTietDonHang chiTiet : tatCaChiTiet) {
+            if (chiTiet.getDonHang() != null && chiTiet.getDonHang().getMaDonHang() != null) {
+                chiTietTheoDon
+                        .computeIfAbsent(chiTiet.getDonHang().getMaDonHang(), k -> new ArrayList<>())
+                        .add(chiTiet);
             }
         }
 
@@ -57,96 +59,96 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         long[] soDonThang = new long[13];
         Arrays.fill(doanhThuThang, BigDecimal.ZERO);
 
-        TreeSet<Integer> yearsSet = new TreeSet<>(Comparator.reverseOrder());
-        yearsSet.add(currentYear);
-        yearsSet.add(selectedYear);
+        TreeSet<Integer> tapNamCoDuLieu = new TreeSet<>(Comparator.reverseOrder());
+        tapNamCoDuLieu.add(namHienTai);
+        tapNamCoDuLieu.add(namDuocChon);
 
-        // Thong ke top tour theo don da xac nhan
-        Map<Long, TourStatAccumulator> tourStats = new HashMap<>();
+        // luu thong ke doanh thu cua tung tour de lay top tour
+        Map<Long, ThongKeTourTam> thongKeTheoTour = new HashMap<>();
 
-        for (DonHang d : allOrders) {
-            if (d.getNgayDat() != null) {
-                yearsSet.add(d.getNgayDat().getYear());
+        for (DonHang donHang : tatCaDonHang) {
+            if (donHang.getNgayDat() != null) {
+                tapNamCoDuLieu.add(donHang.getNgayDat().getYear());
             }
 
-            BigDecimal thanhTien = d.getThanhTien() != null ? d.getThanhTien() : BigDecimal.ZERO;
-            TrangThaiDonHang st = d.getTrangThai();
+            BigDecimal thanhTien = donHang.getThanhTien() != null ? donHang.getThanhTien() : BigDecimal.ZERO;
+            TrangThaiDonHang trangThai = donHang.getTrangThai();
 
-            if (st == TrangThaiDonHang.DA_XAC_NHAN) {
+            if (trangThai == TrangThaiDonHang.DA_XAC_NHAN) {
                 soDonDaXacNhan++;
                 tongDoanhThu = tongDoanhThu.add(thanhTien);
 
-                if (d.getNgayDat() != null) {
-                    int y = d.getNgayDat().getYear();
-                    int m = d.getNgayDat().getMonthValue();
-                    if (y == selectedYear) {
+                if (donHang.getNgayDat() != null) {
+                    int namDat = donHang.getNgayDat().getYear();
+                    int thangDat = donHang.getNgayDat().getMonthValue();
+                    if (namDat == namDuocChon) {
                         doanhThuNam = doanhThuNam.add(thanhTien);
-                        doanhThuThang[m] = doanhThuThang[m].add(thanhTien);
-                        soDonThang[m]++;
+                        doanhThuThang[thangDat] = doanhThuThang[thangDat].add(thanhTien);
+                        soDonThang[thangDat]++;
                     }
-                    if (y == currentYear && m == currentMonth) {
+                    if (namDat == namHienTai && thangDat == thangHienTai) {
                         doanhThuThangNay = doanhThuThangNay.add(thanhTien);
                     }
                 }
 
-                List<ChiTietDonHang> cts = detailsByOrderId.getOrDefault(d.getMaDonHang(), List.of());
-                Set<Long> countedToursInOrder = new HashSet<>();
-                for (ChiTietDonHang ct : cts) {
-                    LichKhoiHanh lkh = ct.getLichKhoiHanh();
-                    Tour t = lkh != null ? lkh.getTour() : null;
-                    if (t == null || t.getMaTour() == null) continue;
+                List<ChiTietDonHang> dsChiTietCuaDon = chiTietTheoDon.getOrDefault(donHang.getMaDonHang(), List.of());
+                Set<Long> cacTourDaDemTrongDon = new HashSet<>();
+                for (ChiTietDonHang chiTiet : dsChiTietCuaDon) {
+                    LichKhoiHanh lichKhoiHanh = chiTiet.getLichKhoiHanh();
+                    Tour tour = lichKhoiHanh != null ? lichKhoiHanh.getTour() : null;
+                    if (tour == null || tour.getMaTour() == null) continue;
 
-                    TourStatAccumulator acc = tourStats.computeIfAbsent(
-                            t.getMaTour(),
-                            id -> new TourStatAccumulator(t.getMaTour(), t.getTenTour(), t.getDiemDen())
+                    ThongKeTourTam thongKe = thongKeTheoTour.computeIfAbsent(
+                            tour.getMaTour(),
+                            id -> new ThongKeTourTam(tour.getMaTour(), tour.getTenTour(), tour.getDiemDen())
                     );
-                    if (countedToursInOrder.add(t.getMaTour())) {
-                        acc.soDonHang++;
+                    if (cacTourDaDemTrongDon.add(tour.getMaTour())) {
+                        thongKe.soDonHang++;
                     }
-                    acc.tongSoKhach += ct.tinhTongSoLuongHanhKhach();
-                    acc.doanhThu = acc.doanhThu.add(ct.tinhTongTienChiTiet());
+                    thongKe.tongSoKhach += chiTiet.tinhTongSoLuongHanhKhach();
+                    thongKe.doanhThu = thongKe.doanhThu.add(chiTiet.tinhTongTienChiTiet());
                 }
-            } else if (st == TrangThaiDonHang.CHO_XU_LY) {
+            } else if (trangThai == TrangThaiDonHang.CHO_XU_LY) {
                 soDonChoXuLy++;
-            } else if (st == TrangThaiDonHang.DA_HUY) {
+            } else if (trangThai == TrangThaiDonHang.DA_HUY) {
                 soDonDaHuy++;
-                BigDecimal tienPhat = d.getTienPhatHuy() != null ? d.getTienPhatHuy() : BigDecimal.ZERO;
+                BigDecimal tienPhat = donHang.getTienPhatHuy() != null ? donHang.getTienPhatHuy() : BigDecimal.ZERO;
                 BigDecimal tienHoan = thanhTien.subtract(tienPhat).max(BigDecimal.ZERO);
-                if (tienHoan.compareTo(BigDecimal.ZERO) > 0 && !Boolean.TRUE.equals(d.getDaHoanTien())) {
+                if (tienHoan.compareTo(BigDecimal.ZERO) > 0 && !Boolean.TRUE.equals(donHang.getDaHoanTien())) {
                     soDonChoHoanTien++;
                     tongTienChoHoan = tongTienChoHoan.add(tienHoan);
                 }
             }
         }
 
-        List<AdminDashboardResponse.MonthlyRevenueItem> monthlyItems = new ArrayList<>();
-        for (int m = 1; m <= 12; m++) {
-            monthlyItems.add(AdminDashboardResponse.MonthlyRevenueItem.builder()
-                    .thang(m)
-                    .doanhThu(doanhThuThang[m])
-                    .soDonHang(soDonThang[m])
+        List<AdminDashboardResponse.MonthlyRevenueItem> dsDoanhThuThang = new ArrayList<>();
+        for (int thang = 1; thang <= 12; thang++) {
+            dsDoanhThuThang.add(AdminDashboardResponse.MonthlyRevenueItem.builder()
+                    .thang(thang)
+                    .doanhThu(doanhThuThang[thang])
+                    .soDonHang(soDonThang[thang])
                     .build());
         }
 
-        List<AdminDashboardResponse.TopTourItem> topTours = tourStats.values().stream()
-                .sorted(Comparator.comparing((TourStatAccumulator a) -> a.doanhThu).reversed())
+        List<AdminDashboardResponse.TopTourItem> dsTopTour = thongKeTheoTour.values().stream()
+                .sorted(Comparator.comparing((ThongKeTourTam t) -> t.doanhThu).reversed())
                 .limit(5)
-                .map(a -> AdminDashboardResponse.TopTourItem.builder()
-                        .maTour(a.maTour)
-                        .tenTour(a.tenTour)
-                        .diemDen(a.diemDen)
-                        .soDonHang(a.soDonHang)
-                        .tongSoKhach(a.tongSoKhach)
-                        .doanhThu(a.doanhThu)
+                .map(t -> AdminDashboardResponse.TopTourItem.builder()
+                        .maTour(t.maTour)
+                        .tenTour(t.tenTour)
+                        .diemDen(t.diemDen)
+                        .soDonHang(t.soDonHang)
+                        .tongSoKhach(t.tongSoKhach)
+                        .doanhThu(t.doanhThu)
                         .build())
                 .toList();
 
-        List<AdminDashboardResponse.RecentOrderItem> recentOrders = allOrders.stream()
+        List<AdminDashboardResponse.RecentOrderItem> dsDonGanDay = tatCaDonHang.stream()
                 .sorted(Comparator.comparing(DonHang::getMaDonHang, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(6)
-                .map(d -> {
-                    List<ChiTietDonHang> cts = detailsByOrderId.getOrDefault(d.getMaDonHang(), List.of());
-                    String tenTour = cts.stream()
+                .map(donHang -> {
+                    List<ChiTietDonHang> dsChiTietCuaDon = chiTietTheoDon.getOrDefault(donHang.getMaDonHang(), List.of());
+                    String tenTour = dsChiTietCuaDon.stream()
                             .map(ChiTietDonHang::getLichKhoiHanh)
                             .filter(Objects::nonNull)
                             .map(LichKhoiHanh::getTour)
@@ -158,32 +160,32 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                             .orElse("Chưa xác định");
 
                     return AdminDashboardResponse.RecentOrderItem.builder()
-                            .maDonHang(d.getMaDonHang())
-                            .tenKhachHang(d.getNguoiDung() != null ? d.getNguoiDung().getHoTen() : "—")
+                            .maDonHang(donHang.getMaDonHang())
+                            .tenKhachHang(donHang.getNguoiDung() != null ? donHang.getNguoiDung().getHoTen() : "—")
                             .tenTour(tenTour)
-                            .ngayDat(d.getNgayDat())
-                            .thanhTien(d.getThanhTien())
-                            .trangThai(d.getTrangThai() != null ? d.getTrangThai().name() : null)
-                            .tenTrangThai(getTenTrangThai(d.getTrangThai()))
+                            .ngayDat(donHang.getNgayDat())
+                            .thanhTien(donHang.getThanhTien())
+                            .trangThai(donHang.getTrangThai() != null ? donHang.getTrangThai().name() : null)
+                            .tenTrangThai(layTenTrangThai(donHang.getTrangThai()))
                             .build();
                 })
                 .toList();
 
-        LocalDate startOfMonth = LocalDate.of(currentYear, currentMonth, 1);
+        LocalDate dauThangNay = LocalDate.of(namHienTai, thangHienTai, 1);
         long tongSoTour = tourRepository.count();
         long soTourHoatDong = tourRepository.countByTrangThai(TrangThaiTour.HOAT_DONG);
-        long soLichKhoiHanhSapToi = lichKhoiHanhRepository.countByNgayKhoiHanhAfter(now);
+        long soLichKhoiHanhSapToi = lichKhoiHanhRepository.countByNgayKhoiHanhAfter(hienTai);
         long tongKhachHang = nguoiDungRepository.countByVaiTro(VaiTro.KHACH_HANG);
-        long khachHangMoiThangNay = nguoiDungRepository.countByVaiTroAndNgayTaoGreaterThanEqual(VaiTro.KHACH_HANG, startOfMonth);
+        long khachHangMoiThangNay = nguoiDungRepository.countByVaiTroAndNgayTaoGreaterThanEqual(VaiTro.KHACH_HANG, dauThangNay);
         long soKhuyenMaiDangChay = khuyenMaiRepository.findAll().stream().filter(KhuyenMai::kiemTraHieuLuc).count();
 
         return AdminDashboardResponse.builder()
-                .namThongKe(selectedYear)
-                .cacNamCoDuLieu(new ArrayList<>(yearsSet))
+                .namThongKe(namDuocChon)
+                .cacNamCoDuLieu(new ArrayList<>(tapNamCoDuLieu))
                 .tongDoanhThu(tongDoanhThu)
                 .doanhThuNam(doanhThuNam)
                 .doanhThuThangNay(doanhThuThangNay)
-                .tongDonHang(allOrders.size())
+                .tongDonHang(tatCaDonHang.size())
                 .soDonDaXacNhan(soDonDaXacNhan)
                 .soDonChoXuLy(soDonChoXuLy)
                 .soDonDaHuy(soDonDaHuy)
@@ -195,13 +197,13 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 .tongKhachHang(tongKhachHang)
                 .khachHangMoiThangNay(khachHangMoiThangNay)
                 .soKhuyenMaiDangChay(soKhuyenMaiDangChay)
-                .doanhThuTheoThang(monthlyItems)
-                .topTours(topTours)
-                .donHangGanDay(recentOrders)
+                .doanhThuTheoThang(dsDoanhThuThang)
+                .topTours(dsTopTour)
+                .donHangGanDay(dsDonGanDay)
                 .build();
     }
 
-    private String getTenTrangThai(TrangThaiDonHang trangThai) {
+    private String layTenTrangThai(TrangThaiDonHang trangThai) {
         if (trangThai == null) return "";
         return switch (trangThai) {
             case CHO_XU_LY -> "Chờ xử lý";
@@ -210,7 +212,8 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         };
     }
 
-    private static class TourStatAccumulator {
+    // lop tam de cong don so lieu cho tung tour
+    private static class ThongKeTourTam {
         final Long maTour;
         final String tenTour;
         final String diemDen;
@@ -218,7 +221,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         long tongSoKhach = 0;
         BigDecimal doanhThu = BigDecimal.ZERO;
 
-        TourStatAccumulator(Long maTour, String tenTour, String diemDen) {
+        ThongKeTourTam(Long maTour, String tenTour, String diemDen) {
             this.maTour = maTour;
             this.tenTour = tenTour;
             this.diemDen = diemDen;

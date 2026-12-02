@@ -24,60 +24,59 @@ import java.util.UUID;
 @RequestMapping("/api/admin/upload")
 public class AdminUploadController {
 
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
-    private static final Path UPLOAD_DIR = Paths.get("uploads", "tours").toAbsolutePath().normalize();
+    private static final Set<String> DUOI_ANH_HOP_LE = Set.of("jpg", "jpeg", "png", "webp", "gif");
+    private static final Path THU_MUC_LUU_ANH = Paths.get("uploads", "tours").toAbsolutePath().normalize();
 
     @Value("${app.imgbb.api-key:}")
-    private String imgbbApiKey;
-    //RestClient là công cụ của Spring dùng để Be gọi đến một API khác
-    private final RestClient restClient = RestClient.create();
+    private String khoaApiImgBB;
+
+    // RestClient dung de goi API ben ngoai (ImgBB)
+    private final RestClient boGoiApi = RestClient.create();
 
     @PostMapping("/image")
-    public ResponseEntity<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file) {
-        if (file == null || file.isEmpty()) {
+    public ResponseEntity<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile fileAnh) {
+        if (fileAnh == null || fileAnh.isEmpty()) {
             throw new RuntimeException("Vui lòng chọn một file ảnh hợp lệ!");
         }
-//                            lấy kiểu dữ liệu của file
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.toLowerCase().startsWith("image/")) {
+
+        String loaiFile = fileAnh.getContentType();
+        if (loaiFile == null || !loaiFile.toLowerCase().startsWith("image/")) {
             throw new RuntimeException("Chỉ chấp nhận file ảnh (jpg, jpeg, png, webp, gif)!");
         }
-        // lấy đuôi file ảnh va kỉm tra
-        String ext = resolveExtension(file.getOriginalFilename(), contentType);
-        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+
+        String duoiFile = layDuoiFile(fileAnh.getOriginalFilename(), loaiFile);
+        if (!DUOI_ANH_HOP_LE.contains(duoiFile)) {
             throw new RuntimeException("Định dạng ảnh không được hỗ trợ! Chỉ chấp nhận: jpg, jpeg, png, webp, gif.");
         }
 
-        // Nếu đã cấu hình API Key ImgBB -> thử đẩy lên ImgBB; nếu ImgBB lỗi/bị chặn thì tự động fallback lưu cục bộ
-        if (imgbbApiKey != null && !imgbbApiKey.isBlank()) {
+        // co key ImgBB thi up len ImgBB truoc, neu loi thi tu luu ve may chu
+        if (khoaApiImgBB != null && !khoaApiImgBB.isBlank()) {
             try {
-//                                gọi hàm up lên imgbb
-                String cloudUrl = uploadToImgBB(file);
+                String linkAnhCloud = taiAnhLenImgBB(fileAnh);
                 return ResponseEntity.ok(Map.of(
-                        "url", cloudUrl,
+                        "url", linkAnhCloud,
                         "storage", "imgbb"
                 ));
             } catch (Exception ex) {
-                System.err.println("[Upload] ImgBB thất bại (" + ex.getMessage() + "), tự động chuyển sang lưu cục bộ uploads/tours/");
+                System.err.println("[Upload] ImgBB thất bại (" + ex.getMessage() + "), chuyển sang lưu cục bộ uploads/tours/");
             }
         }
 
-        // Lỗi lưu trên api thì lưu tạm vào thư mục uploads/tours/
+        // luu anh vao thu muc uploads/tours/ tren server
         try {
-            Files.createDirectories(UPLOAD_DIR);
-            String fileName = UUID.randomUUID() + "." + ext;
-            Path targetPath = UPLOAD_DIR.resolve(fileName).normalize();
-//                       lấy ảnh từ fe ra,      lưu
-            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(THU_MUC_LUU_ANH);
+            String tenFileMoi = UUID.randomUUID() + "." + duoiFile;
+            Path duongDanLuu = THU_MUC_LUU_ANH.resolve(tenFileMoi).normalize();
+            Files.copy(fileAnh.getInputStream(), duongDanLuu, StandardCopyOption.REPLACE_EXISTING);
 
-            String fileUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
+            String linkAnh = ServletUriComponentsBuilder.fromCurrentContextPath()
                     .path("/uploads/tours/")
-                    .path(fileName)
+                    .path(tenFileMoi)
                     .toUriString();
 
             return ResponseEntity.ok(Map.of(
-                    "url", fileUrl,
-                    "fileName", fileName,
+                    "url", linkAnh,
+                    "fileName", tenFileMoi,
                     "storage", "local"
             ));
         } catch (IOException e) {
@@ -86,27 +85,24 @@ public class AdminUploadController {
     }
 
     @SuppressWarnings("unchecked")
-    private String uploadToImgBB(MultipartFile file) {
+    private String taiAnhLenImgBB(MultipartFile fileAnh) {
         try {
+            String anhBase64 = Base64.getEncoder().encodeToString(fileAnh.getBytes());
 
-            String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
+            MultiValueMap<String, String> duLieuForm = new LinkedMultiValueMap<>();
+            duLieuForm.add("image", anhBase64);
 
-            MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
-            formData.add("image", base64Image);
-
-            Map<String, Object> response = restClient.post()
-                    .uri("https://api.imgbb.com/1/upload?key={key}", imgbbApiKey.trim())
+            Map<String, Object> phanHoi = boGoiApi.post()
+                    .uri("https://api.imgbb.com/1/upload?key={key}", khoaApiImgBB.trim())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(formData)
-//            Gửi request và lấy response
+                    .body(duLieuForm)
                     .retrieve()
-//            Đọc response thành Map
                     .body(Map.class);
 
-            if (response != null && response.get("data") instanceof Map<?, ?> data) {
-                Object url = data.get("url");
-                if (url != null) {
-                    return url.toString();
+            if (phanHoi != null && phanHoi.get("data") instanceof Map<?, ?> duLieu) {
+                Object linkAnh = duLieu.get("url");
+                if (linkAnh != null) {
+                    return linkAnh.toString();
                 }
             }
             throw new RuntimeException("ImgBB không trả về đường dẫn ảnh hợp lệ.");
@@ -118,32 +114,33 @@ public class AdminUploadController {
     }
 
     @DeleteMapping("/image")
-    public ResponseEntity<Map<String, Object>> deleteImage(@RequestParam("url") String url) {
-        if (url == null || !url.contains("/uploads/tours/")) {
+    public ResponseEntity<Map<String, Object>> deleteImage(@RequestParam("url") String duongDanAnh) {
+        if (duongDanAnh == null || !duongDanAnh.contains("/uploads/tours/")) {
             return ResponseEntity.ok(Map.of("deleted", false));
         }
-        String fileName = url.substring(url.lastIndexOf("/uploads/tours/") + "/uploads/tours/".length());
-        if (fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+
+        String tenFile = duongDanAnh.substring(duongDanAnh.lastIndexOf("/uploads/tours/") + "/uploads/tours/".length());
+        if (tenFile.contains("..") || tenFile.contains("/") || tenFile.contains("\\")) {
             throw new RuntimeException("Tên file không hợp lệ!");
         }
 
         try {
-            Path targetPath = UPLOAD_DIR.resolve(fileName).normalize();
-            boolean deleted = Files.deleteIfExists(targetPath);
-            return ResponseEntity.ok(Map.of("deleted", deleted));
+            Path duongDanFile = THU_MUC_LUU_ANH.resolve(tenFile).normalize();
+            boolean daXoa = Files.deleteIfExists(duongDanFile);
+            return ResponseEntity.ok(Map.of("deleted", daXoa));
         } catch (IOException e) {
             throw new RuntimeException("Không thể xóa file ảnh: " + e.getMessage());
         }
     }
 
-    private String resolveExtension(String originalFilename, String contentType) {
-        if (originalFilename != null && originalFilename.contains(".")) {
-            String rawExt = originalFilename.substring(originalFilename.lastIndexOf('.') + 1).toLowerCase();
-            if (ALLOWED_EXTENSIONS.contains(rawExt)) {
-                return rawExt;
+    private String layDuoiFile(String tenFileGoc, String loaiFile) {
+        if (tenFileGoc != null && tenFileGoc.contains(".")) {
+            String duoi = tenFileGoc.substring(tenFileGoc.lastIndexOf('.') + 1).toLowerCase();
+            if (DUOI_ANH_HOP_LE.contains(duoi)) {
+                return duoi;
             }
         }
-        return switch (contentType.toLowerCase()) {
+        return switch (loaiFile.toLowerCase()) {
             case "image/png" -> "png";
             case "image/webp" -> "webp";
             case "image/gif" -> "gif";
