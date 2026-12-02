@@ -26,7 +26,20 @@ public class TroLyAiService {
 
     private static final Logger log = LoggerFactory.getLogger(TroLyAiService.class);
     private static final Pattern BO_DAU_TIENG_VIET = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
-    private static final Pattern MAU_GIA_TRIEU = Pattern.compile("(?:duoi|<=|<|toi da|khoang)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr)");
+    private static final Pattern MAU_GIA_TOI_DA = Pattern.compile("(?:duoi|<=|<|toi da|khong qua|tam|khoang)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr)");
+    private static final Pattern MAU_GIA_TOI_THIEU = Pattern.compile("(?:tren|>=|>|tu)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr)");
+    private static final Pattern MAU_SO_LUONG_TOUR = Pattern.compile("\\b([1-5])\\s*tour\\b");
+
+    private static final String[] TU_KHOA_BIEN = {
+            "bien", "dao", "vinh", "bai bien", "nha trang", "phu quoc", "da nang",
+            "quy nhon", "ha long", "maldives", "vung tau", "con dao", "phan thiet",
+            "mui ne", "ly son", "cat ba", "phu yen", "bali", "phuket", "bien dao", "du thuyen"
+    };
+    private static final String[] TU_KHOA_NUI = {
+            "nui", "sapa", "sa pa", "fansipan", "da lat", "ha giang", "moc chau",
+            "ba na", "ba den", "tay nguyen", "yen tu", "phu si", "thuy si", "alps",
+            "cao nguyen", "rung", "deo", "trekking", "leo nui", "tay ninh", "tam dao"
+    };
 
     private final ChatClient chatClient;
     private final KhoVectorRagService khoVectorRagService;
@@ -85,33 +98,97 @@ public class TroLyAiService {
 
         boolean canDangNhapDeDat = hoiDatTour && !daDangNhap;
 
-        // 1. Chi truy xuat tour khi khach thuc su hoi tim tour hoac muon dat tour
+        // 1. Loc va sap xep tour chinh xac theo gia, chu de (bien/nui) va do tuong dong vector
         List<TourDTO> danhSachTourGoiY = new ArrayList<>();
-        List<KhoVectorRagService.KetQuaTimKiemVector> ketQuaTour = Collections.emptyList();
-        BigDecimal nganSachToiDa = trichXuatNganSachToiDa(chuoiTimKiemKhongDau);
+        List<KhoVectorRagService.TaiLieuVector> taiLieuTourDaChon = new ArrayList<>();
+        BigDecimal nganSachToiDa = trichXuatNganSach(MAU_GIA_TOI_DA, chuoiTimKiemKhongDau);
+        BigDecimal nganSachToiThieu = trichXuatNganSach(MAU_GIA_TOI_THIEU, chuoiTimKiemKhongDau);
+        int soLuongMuonXem = trichXuatSoLuongTour(chuoiTimKiemKhongDau);
+
+        boolean canReNhat = coChuaTuKhoa(chuoiTimKiemKhongDau,
+                "re nhat", "gia re", "thap nhat", "tiet kiem", "it tien");
+        boolean canDatNhat = !canReNhat && coChuaTuKhoa(chuoiTimKiemKhongDau,
+                "dat nhat", "cao nhat", "cao cap nhat", "sang trong nhat");
+        boolean yeuCauBien = coChuaTuKhoa(chuoiTimKiemKhongDau, "bien", "dao", "vinh", "bai bien");
+        boolean yeuCauNui = coChuaTuKhoa(chuoiTimKiemKhongDau, "nui", "deo", "cao nguyen", "leo nui", "trekking", "san may");
 
         if (hoiTimTour) {
-            ketQuaTour = khoVectorRagService.timKiemTheoLoai(chuoiTimKiem, "TOUR", 5);
+            List<KhoVectorRagService.TaiLieuVector> tatCaTour = khoVectorRagService.layTatCaTaiLieuTheoLoai("TOUR");
 
-            danhSachTourGoiY = ketQuaTour.stream()
-                    .map(kq -> kq.getTaiLieu().getThongTinTour())
-                    .filter(Objects::nonNull)
-                    .filter(t -> nganSachToiDa == null || t.getGiaNguoiLon() == null || t.getGiaNguoiLon().compareTo(nganSachToiDa) <= 0)
-                    .limit(3)
-                    .collect(Collectors.toList());
+            // Loc theo ngan sach (neu khach co neu muc gia)
+            List<KhoVectorRagService.TaiLieuVector> dsLoc = tatCaTour.stream()
+                    .filter(tl -> {
+                        TourDTO t = tl.getThongTinTour();
+                        if (t == null) return false;
+                        BigDecimal gia = t.getGiaNguoiLon();
+                        if (nganSachToiDa != null && (gia == null || gia.compareTo(nganSachToiDa) > 0)) return false;
+                        if (nganSachToiThieu != null && (gia == null || gia.compareTo(nganSachToiThieu) < 0)) return false;
+                        return true;
+                    })
+                    .toList();
 
-            // Neu khach hoi chung chung "goi y tour" ma chua trung tu khoa dia diem, lay vai tour noi bat
-            if (danhSachTourGoiY.isEmpty()) {
-                danhSachTourGoiY = khoVectorRagService.layTaiLieuTheoLoai("TOUR", 6).stream()
-                        .map(KhoVectorRagService.TaiLieuVector::getThongTinTour)
-                        .filter(Objects::nonNull)
-                        .filter(t -> nganSachToiDa == null || t.getGiaNguoiLon() == null || t.getGiaNguoiLon().compareTo(nganSachToiDa) <= 0)
-                        .limit(3)
-                        .collect(Collectors.toList());
+            // Loc theo chu de bien / nui neu khach hoi ro
+            if (yeuCauBien) {
+                dsLoc = dsLoc.stream()
+                        .filter(tl -> coChuaTuKhoa(boDauVaThuong(tl.getNoiDung()), TU_KHOA_BIEN))
+                        .toList();
             }
+            if (yeuCauNui) {
+                dsLoc = dsLoc.stream()
+                        .filter(tl -> coChuaTuKhoa(boDauVaThuong(tl.getNoiDung()), TU_KHOA_NUI))
+                        .toList();
+            }
+
+            if (canReNhat || canDatNhat) {
+                // Neu khach co them tu khoa cu the (ten dia diem/loai tour), uu tien cac tour khop truoc khi sap gia
+                List<KhoVectorRagService.KetQuaTimKiemVector> dsChamDiem =
+                        khoVectorRagService.chamDiemDanhSach(chuoiTimKiem, dsLoc);
+                List<KhoVectorRagService.TaiLieuVector> dsKhopTuKhoa = dsChamDiem.stream()
+                        .filter(kq -> kq.getDiemTuongDong() > 0.08)
+                        .map(KhoVectorRagService.KetQuaTimKiemVector::getTaiLieu)
+                        .toList();
+
+                List<KhoVectorRagService.TaiLieuVector> nguonSapXep =
+                        (!yeuCauBien && !yeuCauNui && !dsKhopTuKhoa.isEmpty()) ? dsKhopTuKhoa : dsLoc;
+
+                Comparator<KhoVectorRagService.TaiLieuVector> soSanhGia = Comparator.comparing(
+                        tl -> tl.getThongTinTour().getGiaNguoiLon() != null
+                                ? tl.getThongTinTour().getGiaNguoiLon()
+                                : BigDecimal.valueOf(Long.MAX_VALUE)
+                );
+                if (canDatNhat) {
+                    soSanhGia = soSanhGia.reversed();
+                }
+
+                taiLieuTourDaChon = nguonSapXep.stream()
+                        .sorted(soSanhGia)
+                        .limit(soLuongMuonXem)
+                        .toList();
+            } else {
+                List<KhoVectorRagService.KetQuaTimKiemVector> dsChamDiem =
+                        khoVectorRagService.chamDiemDanhSach(chuoiTimKiem, dsLoc);
+                List<KhoVectorRagService.TaiLieuVector> dsKhop = dsChamDiem.stream()
+                        .filter(kq -> kq.getDiemTuongDong() > 0.0)
+                        .limit(soLuongMuonXem)
+                        .map(KhoVectorRagService.KetQuaTimKiemVector::getTaiLieu)
+                        .toList();
+
+                if (!dsKhop.isEmpty()) {
+                    taiLieuTourDaChon = dsKhop;
+                } else if (yeuCauBien || yeuCauNui || nganSachToiDa != null || nganSachToiThieu != null) {
+                    taiLieuTourDaChon = dsLoc.stream().limit(soLuongMuonXem).toList();
+                } else {
+                    taiLieuTourDaChon = tatCaTour.stream().limit(soLuongMuonXem).toList();
+                }
+            }
+
+            danhSachTourGoiY = taiLieuTourDaChon.stream()
+                    .map(KhoVectorRagService.TaiLieuVector::getThongTinTour)
+                    .filter(Objects::nonNull)
+                    .toList();
         }
 
-        // 2. Ghep ngu canh RAG dung theo y dinh (khong nhoi tour vao cau hoi binh thuong)
+        // 2. Ghep ngu canh RAG dung theo y dinh (dong bo 100% voi danh sach the tour tra ve)
         List<String> cacDoanNguCanh = new ArrayList<>();
         Set<String> daThemMa = new HashSet<>();
 
@@ -141,18 +218,13 @@ public class TroLyAiService {
         }
 
         if (hoiTimTour) {
-            for (KhoVectorRagService.KetQuaTimKiemVector kq : ketQuaTour.stream().limit(3).toList()) {
-                if (daThemMa.add(kq.getTaiLieu().getMaTaiLieu())) {
-                    cacDoanNguCanh.add("[TOUR] " + kq.getTaiLieu().getNoiDung());
+            for (KhoVectorRagService.TaiLieuVector tlTour : taiLieuTourDaChon) {
+                if (daThemMa.add(tlTour.getMaTaiLieu())) {
+                    cacDoanNguCanh.add("[TOUR] " + tlTour.getNoiDung());
                 }
             }
-            for (TourDTO tour : danhSachTourGoiY) {
-                String ma = "tour-" + tour.getMaTour();
-                if (daThemMa.add(ma)) {
-                    cacDoanNguCanh.add("[TOUR] Tour #" + tour.getMaTour() + ": " + tour.getTenTour()
-                            + " - Điểm đến: " + tour.getDiemDen()
-                            + " - Giá: " + tour.getGiaNguoiLon() + " đ");
-                }
+            if (taiLieuTourDaChon.isEmpty()) {
+                cacDoanNguCanh.add("[TOUR] Không có tour nào trong hệ thống khớp đúng bộ lọc của khách.");
             }
         }
 
@@ -283,8 +355,8 @@ public class TroLyAiService {
         return "Mình đã nhận được câu hỏi của bạn. Hiện kết nối tới mô hình AI đang tạm gián đoạn, bạn có thể thử hỏi lại sau giây lát hoặc hỏi về tour, khuyến mãi, chính sách của hệ thống nhé!";
     }
 
-    private BigDecimal trichXuatNganSachToiDa(String cauKhongDau) {
-        Matcher khop = MAU_GIA_TRIEU.matcher(cauKhongDau);
+    private BigDecimal trichXuatNganSach(Pattern mau, String cauKhongDau) {
+        Matcher khop = mau.matcher(cauKhongDau);
         if (khop.find()) {
             try {
                 double soTrieu = Double.parseDouble(khop.group(1).replace(',', '.'));
@@ -294,6 +366,18 @@ public class TroLyAiService {
             }
         }
         return null;
+    }
+
+    private int trichXuatSoLuongTour(String cauKhongDau) {
+        Matcher khop = MAU_SO_LUONG_TOUR.matcher(cauKhongDau);
+        if (khop.find()) {
+            try {
+                return Math.max(1, Math.min(5, Integer.parseInt(khop.group(1))));
+            } catch (NumberFormatException ignored) {
+                return 3;
+            }
+        }
+        return 3;
     }
 
     private boolean coChuaTuKhoa(String vanBan, String... tuKhoa) {

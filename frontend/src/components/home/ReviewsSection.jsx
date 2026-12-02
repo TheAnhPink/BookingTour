@@ -1,13 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import useFetch from '../../hooks/useFetch';
 import { homeApi } from '../../api/home/homeApi';
 import { tourApi } from '../../api/tour/tourApi';
 import './../../styles/home.css';
 
 export default function ReviewsSection() {
-  const { data: rawReviews, loading } = useFetch(homeApi.getLatestReviews);
-  const [dbTourImages, setDbTourImages] = useState([]);
+  const { data: rawReviews, loading } = useFetch(homeApi.getLatestReviews, ['latestReviews']);
 
   const reviews = useMemo(() => {
     if (Array.isArray(rawReviews)) return rawReviews;
@@ -15,28 +15,19 @@ export default function ReviewsSection() {
     return [];
   }, [rawReviews]);
 
-  useEffect(() => {
-    let active = true;
-    tourApi
-      .getTours({ trang: 0, size: 6 })
-      .then((res) => {
-        if (!active) return;
-        const data = res?.data || {};
-        const list = Array.isArray(data.content)
-          ? data.content
-          : Array.isArray(data)
-          ? data
-          : [];
-        setDbTourImages(list);
-      })
-      .catch(() => {
-        if (active) setDbTourImages([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { data: dbTourImages = [] } = useQuery({
+    queryKey: ['reviewsTourImages'],
+    queryFn: async () => {
+      const res = await tourApi.getTours({ trang: 0, size: 6 });
+      const data = res?.data || {};
+      return Array.isArray(data.content)
+        ? data.content
+        : Array.isArray(data)
+        ? data
+        : [];
+    },
+    staleTime: 2 * 60 * 1000,
+  });
 
   const averageScore = useMemo(() => {
     if (reviews.length === 0) return '4.8';

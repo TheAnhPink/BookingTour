@@ -1,10 +1,12 @@
-import { BrowserRouter, Routes, Route, Outlet, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Layouts
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import AdminLayout from './components/layout/adminLayout/AdminLayout';
+import BongBongChatAi from './components/common/BongBongChatAi';
 
 // Pages (Khách)
 import Home from './pages/Home';
@@ -53,6 +55,7 @@ function PublicLayout() {
                 <Outlet />
             </main>
             <Footer />
+            <BongBongChatAi />
         </>
     );
 }
@@ -71,10 +74,23 @@ function AdminRouteGuard() {
     return <AdminLayout />;
 }
 
+function ScrollToTop() {
+    const { pathname, hash } = useLocation();
+
+    useEffect(() => {
+        if (!hash) {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        }
+    }, [pathname, hash]);
+
+    return null;
+}
+
 export default function App() {
     return (
         <AuthProvider>
             <BrowserRouter>
+                <ScrollToTop />
                 <Routes>
                     {/* KHU VỰC KHÁCH HÀNG */}
                     <Route element={<PublicLayout />}>

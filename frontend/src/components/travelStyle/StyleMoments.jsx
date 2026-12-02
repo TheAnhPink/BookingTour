@@ -4,7 +4,7 @@ export default function StyleMoments({ title, moments }) {
     return (
         <section className="section style-moments">
             <div className="container">
-                <h2>Moments That Make {title} Unforgettable</h2>
+                <h2>Khoảnh Khắc Đáng Nhớ Của {title}</h2>
                 <div className="moments-grid">
                     {moments.map((item, index) => (
                         <div key={index} className="moment-card">

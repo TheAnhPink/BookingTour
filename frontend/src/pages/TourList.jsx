@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { tourApi } from '../api/tour/tourApi';
+import { OUR_TOURS_TABS } from '../data/tourRegions';
 import '../styles/tour.css';
 
 const SOFT_BANNER_IMAGES = [
@@ -27,6 +29,7 @@ export default function TourList() {
 
   const currentPage = Math.max(0, parseInt(searchParams.get('trang') || '0', 10) || 0);
   const destinationParam = searchParams.get('destination') || '';
+  const khuVucParam = searchParams.get('khuVuc') || '';
   const tenTimParam = searchParams.get('tenTim') || '';
   const styleParam = (searchParams.get('loaiTour') || '').trim();
   const durationParam = searchParams.get('thoiLuong') || '';
@@ -35,6 +38,14 @@ export default function TourList() {
   const maKhuyenMaiParam = searchParams.get('maKhuyenMai') || '';
   const tenKMParam = searchParams.get('tenKM') || '';
 
+  const selectedRegion = useMemo(
+    () =>
+      OUR_TOURS_TABS.find(
+        (t) => t.key === khuVucParam && Array.isArray(t.destinations) && t.destinations.length > 0
+      ) || null,
+    [khuVucParam]
+  );
+
   const effectiveSearchText = useMemo(() => {
     if (destinationParam && destinationParam !== 'new' && destinationParam !== 'all') {
       return destinationParam;
@@ -42,16 +53,44 @@ export default function TourList() {
     return tenTimParam;
   }, [destinationParam, tenTimParam]);
 
-  const [tours, setTours] = useState([]);
-  const [allToursForFacets, setAllToursForFacets] = useState([]);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
   const [sortBy, setSortBy] = useState('recommended');
-  const [loading, setLoading] = useState(true);
   const [bannerImage, setBannerImage] = useState(SOFT_BANNER_IMAGES[0]);
 
   const pageSize = 9;
-  const hasClientFacetFilter = Boolean(styleParam || durationParam);
+  const hasClientFacetFilter = Boolean(styleParam || durationParam || selectedRegion);
+
+  // Lấy danh sách tour để sinh facet & hỗ trợ lọc chuẩn khi chọn Phong cách tour / Thời lượng
+  const { data: allToursForFacets = [] } = useQuery({
+    queryKey: ['allToursForFacets'],
+    queryFn: async () => {
+      const res = await tourApi.getTours({ trang: 0, size: 500 });
+      const data = res?.data || {};
+      return Array.isArray(data.content)
+        ? data.content
+        : Array.isArray(data)
+        ? data
+        : [];
+    },
+    staleTime: 2 * 60 * 1000,
+  });
+
+  // Trần giá tối đa tự co giãn theo dữ liệu tour hiện có (làm tròn lên bội 5 triệu)
+  const maxPriceCeiling = useMemo(() => {
+    const maxFound = allToursForFacets.reduce(
+      (max, t) => Math.max(max, Number(t?.giaNguoiLon) || 0),
+      0
+    );
+    if (maxFound <= 0) return 100000000;
+    return Math.max(10000000, Math.ceil(maxFound / 5000000) * 5000000);
+  }, [allToursForFacets]);
+
+  const [priceMinInput, setPriceMinInput] = useState(giaMinParam);
+  const [priceMaxInput, setPriceMaxInput] = useState(giaMaxParam);
+
+  useEffect(() => {
+    setPriceMinInput(giaMinParam);
+    setPriceMaxInput(giaMaxParam);
+  }, [giaMinParam, giaMaxParam]);
 
   // Chọn ngẫu nhiên ảnh nền nhẹ cho banner (không đổi khi chỉ tick Phong cách tour)
   useEffect(() => {
@@ -65,69 +104,38 @@ export default function TourList() {
     }
   }, [allToursForFacets, currentPage, effectiveSearchText]);
 
-  // Lấy danh sách tour để sinh facet & hỗ trợ lọc chuẩn khi chọn Phong cách tour / Thời lượng
-  useEffect(() => {
-    tourApi
-      .getTours({ trang: 0, size: 500 })
-      .then((res) => {
-        const data = res?.data || {};
-        const content = Array.isArray(data.content)
-          ? data.content
-          : Array.isArray(data)
-          ? data
-          : [];
-        setAllToursForFacets(content);
-      })
-      .catch(() => {
-        setAllToursForFacets([]);
-      });
-  }, []);
-
-  // Gọi API lấy tour theo trang & bộ lọc phía server
-  useEffect(() => {
-    if (hasClientFacetFilter && allToursForFacets.length > 0) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    tourApi
-      .getTours({
+  // Gọi API lấy tour theo trang & bộ lọc phía server bằng TanStack Query
+  const { data: serverPageData, isLoading: loadingServer } = useQuery({
+    queryKey: ['tourList', currentPage, effectiveSearchText, giaMinParam, giaMaxParam, pageSize],
+    queryFn: async () => {
+      const res = await tourApi.getTours({
         tenTim: effectiveSearchText || null,
         giaMin: giaMinParam || null,
         giaMax: giaMaxParam || null,
         trang: currentPage,
         size: pageSize,
-      })
-      .then((res) => {
-        const data = res?.data || {};
-        const content = Array.isArray(data.content)
-          ? data.content
-          : Array.isArray(data)
-          ? data
-          : [];
-        setTours(content);
-        setTotalPages(typeof data.totalPages === 'number' ? data.totalPages : 1);
-        setTotalElements(
-          typeof data.totalElements === 'number' ? data.totalElements : content.length
-        );
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Lỗi lấy danh sách tour:', err);
-        setTours([]);
-        setTotalPages(0);
-        setTotalElements(0);
-        setLoading(false);
       });
-  }, [
-    currentPage,
-    effectiveSearchText,
-    giaMinParam,
-    giaMaxParam,
-    hasClientFacetFilter,
-    allToursForFacets.length,
-  ]);
+      const data = res?.data || {};
+      const content = Array.isArray(data.content)
+        ? data.content
+        : Array.isArray(data)
+        ? data
+        : [];
+      return {
+        content,
+        totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
+        totalElements: typeof data.totalElements === 'number' ? data.totalElements : content.length,
+      };
+    },
+    enabled: !(hasClientFacetFilter && allToursForFacets.length > 0),
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  });
+
+  const tours = serverPageData?.content || [];
+  const totalPages = serverPageData?.totalPages || 0;
+  const totalElements = serverPageData?.totalElements || 0;
+  const loading = !(hasClientFacetFilter && allToursForFacets.length > 0) && loadingServer;
 
   const destinationFacets = useMemo(() => {
     const counts = new Map();
@@ -174,6 +182,16 @@ export default function TourList() {
   const { displayedTours, effectiveTotalElements, effectiveTotalPages } = useMemo(() => {
     if (hasClientFacetFilter) {
       let pool = [...allToursForFacets];
+
+      if (selectedRegion) {
+        pool = pool.filter((t) => {
+          const destLower = (t.diemDen || '').toLowerCase();
+          const nameLower = (t.tenTour || '').toLowerCase();
+          return selectedRegion.destinations.some(
+            (kw) => destLower.includes(kw) || nameLower.includes(kw)
+          );
+        });
+      }
 
       if (effectiveSearchText) {
         const q = effectiveSearchText.toLowerCase();
@@ -248,6 +266,7 @@ export default function TourList() {
     };
   }, [
     hasClientFacetFilter,
+    selectedRegion,
     allToursForFacets,
     effectiveSearchText,
     giaMinParam,
@@ -262,7 +281,7 @@ export default function TourList() {
   ]);
 
   const hasActiveFilters = Boolean(
-    effectiveSearchText || styleParam || durationParam || giaMinParam || giaMaxParam
+    effectiveSearchText || selectedRegion || styleParam || durationParam || giaMinParam || giaMaxParam
   );
 
   const handleClearFilters = () => {
@@ -311,15 +330,50 @@ export default function TourList() {
     setSearchParams(newParams);
   };
 
-  const handlePriceChange = (priceType) => {
+  const applyPriceRange = (minRaw, maxRaw) => {
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('giaMin');
     newParams.delete('giaMax');
-    if (priceType === 'under3000') newParams.set('giaMax', '75000000');
-    if (priceType === 'over3000') newParams.set('giaMin', '75000000');
+
+    let minVal = minRaw !== '' && minRaw != null ? Math.max(0, Number(minRaw)) : null;
+    let maxVal = maxRaw !== '' && maxRaw != null ? Math.max(0, Number(maxRaw)) : null;
+
+    if (minVal != null && Number.isNaN(minVal)) minVal = null;
+    if (maxVal != null && Number.isNaN(maxVal)) maxVal = null;
+
+    if (minVal != null && maxVal != null && minVal > maxVal) {
+      [minVal, maxVal] = [maxVal, minVal];
+    }
+
+    if (minVal != null && minVal > 0) {
+      newParams.set('giaMin', String(Math.round(minVal)));
+    }
+    if (maxVal != null && maxVal < maxPriceCeiling) {
+      newParams.set('giaMax', String(Math.round(maxVal)));
+    }
+
     newParams.set('trang', '0');
     setSearchParams(newParams);
   };
+
+  const sliderMinVal = Math.min(
+    maxPriceCeiling,
+    Math.max(0, priceMinInput !== '' ? Number(priceMinInput) || 0 : 0)
+  );
+  const sliderMaxVal = Math.min(
+    maxPriceCeiling,
+    Math.max(sliderMinVal, priceMaxInput !== '' ? Number(priceMaxInput) || maxPriceCeiling : maxPriceCeiling)
+  );
+
+  const sliderMinPercent = (sliderMinVal / maxPriceCeiling) * 100;
+  const sliderMaxPercent = (sliderMaxVal / maxPriceCeiling) * 100;
+
+  const QUICK_PRICE_PRESETS = [
+    { label: 'Dưới 5 tr', min: '', max: '5000000' },
+    { label: '5 - 15 tr', min: '5000000', max: '15000000' },
+    { label: '15 - 50 tr', min: '15000000', max: '50000000' },
+    { label: 'Trên 50 tr', min: '50000000', max: '' },
+  ];
 
   const rangeStart =
     effectiveTotalElements === 0 ? 0 : currentPage * pageSize + 1;
@@ -389,6 +443,8 @@ export default function TourList() {
             <h1>
               {effectiveSearchText
                 ? `Tour theo: ${effectiveSearchText}`
+                : selectedRegion
+                ? `Tour khu vực: ${selectedRegion.label}`
                 : styleParam
                 ? `Phong cách: ${styleParam}`
                 : 'Tìm Hành Trình Của Bạn'}
@@ -522,46 +578,125 @@ export default function TourList() {
           )}
 
           <div className="filter-group">
-            <h4>Mức giá</h4>
-            <label
-              className={`filter-option ${!giaMinParam && !giaMaxParam ? 'is-selected' : ''}`}
+            <div className="price-filter-head">
+              <h4>Mức giá</h4>
+              {(giaMinParam || giaMaxParam) && (
+                <button
+                  type="button"
+                  className="price-reset-link"
+                  onClick={() => applyPriceRange('', '')}
+                >
+                  Xóa
+                </button>
+              )}
+            </div>
+
+            <div className="price-range-summary">
+              <span>{sliderMinVal.toLocaleString('vi-VN')} đ</span>
+              <span>—</span>
+              <span>{sliderMaxVal.toLocaleString('vi-VN')} đ</span>
+            </div>
+
+            <div className="price-dual-slider">
+              <div className="price-slider-track" />
+              <div
+                className="price-slider-fill"
+                style={{
+                  left: `${sliderMinPercent}%`,
+                  width: `${Math.max(0, sliderMaxPercent - sliderMinPercent)}%`,
+                }}
+              />
+              <input
+                type="range"
+                min={0}
+                max={maxPriceCeiling}
+                step={500000}
+                value={sliderMinVal}
+                aria-label="Giá tối thiểu"
+                className="price-range-input"
+                onChange={(e) => {
+                  const val = Math.min(Number(e.target.value), sliderMaxVal);
+                  setPriceMinInput(val > 0 ? String(val) : '');
+                }}
+                onMouseUp={() => applyPriceRange(priceMinInput, priceMaxInput)}
+                onTouchEnd={() => applyPriceRange(priceMinInput, priceMaxInput)}
+              />
+              <input
+                type="range"
+                min={0}
+                max={maxPriceCeiling}
+                step={500000}
+                value={sliderMaxVal}
+                aria-label="Giá tối đa"
+                className="price-range-input"
+                onChange={(e) => {
+                  const val = Math.max(Number(e.target.value), sliderMinVal);
+                  setPriceMaxInput(val < maxPriceCeiling ? String(val) : '');
+                }}
+                onMouseUp={() => applyPriceRange(priceMinInput, priceMaxInput)}
+                onTouchEnd={() => applyPriceRange(priceMinInput, priceMaxInput)}
+              />
+            </div>
+
+            <form
+              className="price-inputs-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                applyPriceRange(priceMinInput, priceMaxInput);
+              }}
             >
-              <span className="filter-option-left">
+              <div className="price-input-box">
+                <label htmlFor="filter-price-min">Từ (đ)</label>
                 <input
-                  type="radio"
-                  name="price"
-                  checked={!giaMinParam && !giaMaxParam}
-                  onChange={() => handlePriceChange('all')}
+                  id="filter-price-min"
+                  type="number"
+                  min={0}
+                  step={500000}
+                  placeholder="0"
+                  value={priceMinInput}
+                  onChange={(e) => setPriceMinInput(e.target.value)}
                 />
-                <span>Tất cả mức giá</span>
-              </span>
-            </label>
-            <label
-              className={`filter-option ${giaMaxParam === '75000000' ? 'is-selected' : ''}`}
-            >
-              <span className="filter-option-left">
+              </div>
+              <div className="price-input-box">
+                <label htmlFor="filter-price-max">Đến (đ)</label>
                 <input
-                  type="radio"
-                  name="price"
-                  checked={giaMaxParam === '75000000'}
-                  onChange={() => handlePriceChange('under3000')}
+                  id="filter-price-max"
+                  type="number"
+                  min={0}
+                  step={500000}
+                  placeholder={String(maxPriceCeiling)}
+                  value={priceMaxInput}
+                  onChange={(e) => setPriceMaxInput(e.target.value)}
                 />
-                <span>Dưới 75.000.000 đ</span>
-              </span>
-            </label>
-            <label
-              className={`filter-option ${giaMinParam === '75000000' ? 'is-selected' : ''}`}
-            >
-              <span className="filter-option-left">
-                <input
-                  type="radio"
-                  name="price"
-                  checked={giaMinParam === '75000000'}
-                  onChange={() => handlePriceChange('over3000')}
-                />
-                <span>Từ 75.000.000 đ</span>
-              </span>
-            </label>
+              </div>
+              <button type="submit" className="price-apply-btn">
+                Áp dụng
+              </button>
+            </form>
+
+            <div className="price-preset-chips">
+              {QUICK_PRICE_PRESETS.map((preset) => {
+                const isActive = giaMinParam === preset.min && giaMaxParam === preset.max;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={`price-preset-chip ${isActive ? 'is-active' : ''}`}
+                    onClick={() => {
+                      if (isActive) {
+                        applyPriceRange('', '');
+                      } else {
+                        setPriceMinInput(preset.min);
+                        setPriceMaxInput(preset.max);
+                        applyPriceRange(preset.min, preset.max);
+                      }
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {durationFacets.length > 0 && (
@@ -676,37 +811,31 @@ export default function TourList() {
           )}
 
           {/* PHÂN TRANG */}
-          {!loading && effectiveTotalElements > 0 && (
+          {!loading && effectiveTotalPages > 1 && (
             <div className="collette-pagination-wrap">
-              <div className="collette-showing-text">
-                Hiển thị {rangeStart}–{rangeEnd} trên {effectiveTotalElements} tour
-              </div>
+              <nav className="collette-pagination-nav" aria-label="Phân trang">
+                <button
+                  type="button"
+                  className="collette-page-arrow"
+                  disabled={currentPage === 0}
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  aria-label="Trang trước"
+                >
+                  ‹
+                </button>
 
-              {effectiveTotalPages > 1 && (
-                <nav className="collette-pagination-nav" aria-label="Phân trang">
-                  <button
-                    type="button"
-                    className="collette-page-arrow"
-                    disabled={currentPage === 0}
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    aria-label="Trang trước"
-                  >
-                    ‹
-                  </button>
+                {renderPaginationButtons()}
 
-                  {renderPaginationButtons()}
-
-                  <button
-                    type="button"
-                    className="collette-page-arrow"
-                    disabled={currentPage >= effectiveTotalPages - 1}
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    aria-label="Trang sau"
-                  >
-                    ›
-                  </button>
-                </nav>
-              )}
+                <button
+                  type="button"
+                  className="collette-page-arrow"
+                  disabled={currentPage >= effectiveTotalPages - 1}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  aria-label="Trang sau"
+                >
+                  ›
+                </button>
+              </nav>
             </div>
           )}
         </div>

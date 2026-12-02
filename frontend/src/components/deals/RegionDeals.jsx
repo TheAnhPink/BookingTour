@@ -34,7 +34,7 @@ function getDealCategory(deal) {
 
 export default function RegionDeals() {
   const fetchDeals = useCallback(() => dealApi.getActiveDeals(), []);
-  const { data, loading } = useFetch(fetchDeals);
+  const { data, loading } = useFetch(fetchDeals, ['activeDeals']);
 
   const categories = useMemo(() => {
     const list = Array.isArray(data)

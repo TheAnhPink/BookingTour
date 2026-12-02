@@ -52,7 +52,7 @@ export default function Footer() {
       {/* Lưới liên kết tối giản */}
       <div className="bt-container bt-links-grid">
         <div className="bt-col">
-          <h4>COLLETTE</h4>
+          <h4>WWWTRAVEL</h4>
           <ul>
             <li><Link to="/find-your-tour">Tìm Tour</Link></li>
             <li><Link to="/deals">Ưu Đãi</Link></li>
@@ -95,7 +95,7 @@ export default function Footer() {
       {/* Dòng bản quyền dưới cùng */}
       <div className="bt-bottom">
         <div className="bt-container bt-bottom-inner">
-          <span>© 2026 Collette. All rights reserved.</span>
+          <span>© 2026 WWWTravel. Bảo lưu mọi quyền.</span>
           <span>Khởi hành cùng những trải nghiệm đáng nhớ</span>
         </div>
       </div>

@@ -1,10 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ShoppingCart, User, Search, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { parseAuthError } from '../../api/auth/authApi';
 import { useGioHang } from '../../hooks/useGioHang';
 import { searchApi } from '../../api/searchApi';
+import { tourApi } from '../../api/tour/tourApi';
+import { OUR_TOURS_TABS } from '../../data/tourRegions';
 import '../../styles/layout.css';
 
 const LOAI_TOUR_ROUTE_MAP = {
@@ -122,112 +125,10 @@ function formatShortTourName(rawName, fallbackDest = '') {
   return withoutDuration || afterColon || fallbackDest;
 }
 
-const OUR_TOURS_TABS = [
-  {
-    key: 'new',
-    label: 'New Tours',
-    iconType: 'star',
-    destinations: [],
-  },
-  {
-    key: 'North America',
-    label: 'North America',
-    iconType: 'globe',
-    destinations: [
-      'mỹ',
-      'hoa kỳ',
-      'canada',
-      'alaska',
-      'mexico',
-      'north america',
-      'usa',
-      'united states',
-    ],
-  },
-  {
-    key: 'Europe',
-    label: 'Europe',
-    iconType: 'globe',
-    destinations: [
-      'ý',
-      'pháp',
-      'tây ban nha',
-      'anh',
-      'hy lạp',
-      'thụy sĩ',
-      'đức',
-      'châu âu',
-      'europe',
-      'italy',
-      'france',
-      'spain',
-    ],
-  },
-  {
-    key: 'Australia',
-    label: 'Australia',
-    iconType: 'globe',
-    destinations: ['úc', 'new zealand', 'australia', 'sydney', 'melbourne'],
-  },
-  {
-    key: 'Africa',
-    label: 'Africa',
-    iconType: 'globe',
-    destinations: [
-      'nam phi',
-      'ai cập',
-      'kenya',
-      'tanzania',
-      'morocco',
-      'châu phi',
-      'africa',
-    ],
-  },
-  {
-    key: 'South America',
-    label: 'South America',
-    iconType: 'globe',
-    destinations: [
-      'peru',
-      'brazil',
-      'argentina',
-      'chile',
-      'nam mỹ',
-      'south america',
-    ],
-  },
-  {
-    key: 'Asia',
-    label: 'Asia',
-    iconType: 'globe',
-    destinations: [
-      'nhật',
-      'hàn',
-      'việt nam',
-      'thái lan',
-      'trung quốc',
-      'singapore',
-      'đài loan',
-      'châu á',
-      'asia',
-      'japan',
-      'korea',
-    ],
-  },
-  {
-    key: 'all',
-    label: 'View All Destinations',
-    iconType: 'dots',
-    destinations: [],
-  },
-];
-
 export default function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAdmin, login, register, logout } = useAuth();
-
-  const [showTopBar, setShowTopBar] = useState(true);
 
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState('login');
@@ -250,8 +151,19 @@ export default function Header() {
   const [showRegPw, setShowRegPw] = useState(false);
 
   const [activeTourTab, setActiveTourTab] = useState('new');
-  const [toursFromDb, setToursFromDb] = useState([]);
-  const [loadingTours, setLoadingTours] = useState(false);
+  const { data: toursFromDb = [], isLoading: loadingTours } = useQuery({
+    queryKey: ['allToursForFacets'],
+    queryFn: async () => {
+      const res = await tourApi.getTours({ trang: 0, size: 500 });
+      const data = res?.data || {};
+      return Array.isArray(data.content)
+        ? data.content
+        : Array.isArray(data)
+          ? data
+          : [];
+    },
+    staleTime: 2 * 60 * 1000,
+  });
 
   // Tìm kiếm + dropdown gợi ý trên Header
   const searchBoxRef = useRef(null);
@@ -263,25 +175,6 @@ export default function Header() {
   const [suggestedDeals, setSuggestedDeals] = useState([]);
   const [suggestedTours, setSuggestedTours] = useState([]);
   const [suggestedLoaiTours, setSuggestedLoaiTours] = useState([]);
-
-  useEffect(() => {
-    let lastScrollY = window.scrollY;
-
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-
-      if (currentScrollY < lastScrollY && currentScrollY < 150) {
-        setShowTopBar(true);
-      } else if (currentScrollY > lastScrollY) {
-        setShowTopBar(false);
-      }
-
-      lastScrollY = currentScrollY;
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   useEffect(() => {
     if (!authOpen) return;
@@ -349,30 +242,6 @@ export default function Header() {
       clearTimeout(timer);
     };
   }, [searchQuery]);
-
-  useEffect(() => {
-    let active = true;
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
-
-    setLoadingTours(true);
-    fetch(`${baseUrl}/api/tour`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => {
-        if (!active) return;
-        const list = Array.isArray(data) ? data : data?.content || [];
-        setToursFromDb(list);
-      })
-      .catch(() => {
-        if (active) setToursFromDb([]);
-      })
-      .finally(() => {
-        if (active) setLoadingTours(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const currentTourTabObj = useMemo(
     () => OUR_TOURS_TABS.find((item) => item.key === activeTourTab) || OUR_TOURS_TABS[0],
@@ -580,8 +449,8 @@ export default function Header() {
     suggestedLoaiTours.length > 0;
 
   return (
-    <header className="header">
-      <div className={`top-bar ${showTopBar ? 'show' : 'hide'}`}>
+    <>
+      <div className="top-bar">
         <div className="container top-bar-inner">
           <div className="top-bar-right">
             {user ? (
@@ -603,16 +472,17 @@ export default function Header() {
                 className="login-link"
                 onClick={() => openAuthModal('login')}
               >
-                Log In / Sign Up
+                Đăng nhập / Đăng ký
               </button>
             )}
           </div>
         </div>
       </div>
 
-      <div className="container header-inner">
+      <header className="header">
+        <div className="container header-inner">
         <Link to="/" className="logo">
-          Collette
+          WWWTravel
         </Link>
 
         <nav className="nav">
@@ -621,7 +491,7 @@ export default function Header() {
             onMouseLeave={() => setActiveTourTab('new')}
           >
             <Link to="/find-your-tour" className="nav-link">
-              Our Tours ▾
+              Tour Du Lịch ▾
             </Link>
             <div className="mega-menu our-tours-menu">
               <div className="mega-sidebar">
@@ -631,7 +501,14 @@ export default function Header() {
                     type="button"
                     className={`mega-sidebar-item ${activeTourTab === tab.key ? 'active' : ''}`}
                     onMouseEnter={() => setActiveTourTab(tab.key)}
-                    onClick={() => setActiveTourTab(tab.key)}
+                    onClick={() => {
+                      setActiveTourTab(tab.key);
+                      navigate(
+                        tab.key === 'new' || tab.key === 'all'
+                          ? '/find-your-tour'
+                          : `/find-your-tour?khuVuc=${encodeURIComponent(tab.key)}`
+                      );
+                    }}
                   >
                     <span className="mega-sidebar-item__left">
                       <TabIcon type={tab.iconType} />
@@ -649,17 +526,7 @@ export default function Header() {
                   </div>
                   <div className="mega-actions">
                     <Link to="/why-collette" className="btn-learn-more">
-                      Learn More
-                    </Link>
-                    <Link
-                      to={
-                        currentTourTabObj.key === 'new' || currentTourTabObj.key === 'all'
-                          ? '/find-your-tour'
-                          : `/find-your-tour?destination=${encodeURIComponent(currentTourTabObj.key)}`
-                      }
-                      className="btn-view-all"
-                    >
-                      View All Tours
+                      Tìm Hiểu Thêm
                     </Link>
                   </div>
                 </div>
@@ -688,68 +555,68 @@ export default function Header() {
             </div>
           </div>
 
-          <Link to="/insight" className="nav-link">Insight</Link>
+          <Link to="/insight" className="nav-link">Gợi Ý AI</Link>
 
           <div className="nav-dropdown">
-            <a href="#" className="nav-link">Ways to Travel ▾</a>
+            <a href="#" className="nav-link" onClick={(e) => e.preventDefault()}>Phong Cách ▾</a>
             <div className="mega-menu">
               <div className="mega-sidebar">
-                <a href="#" className="mega-sidebar-item active">
-                  <span>Ways to Travel</span>
+                <a href="#" className="mega-sidebar-item active" onClick={(e) => e.preventDefault()}>
+                  <span>Phong Cách Du Lịch</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </a>
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
-                  <h3>Ways to Travel</h3>
+                  <h3>Phong Cách Du Lịch</h3>
                 </div>
                 <ul className="mega-list mega-list-two-cols">
-                  <li><Link to="/travel-styles/classic-tours">Classic</Link></li>
-                  <li><Link to="/travel-styles/spotlight-tours">Spotlights</Link></li>
-                  <li><Link to="/travel-styles/cruise-tours">Cruising</Link></li>
-                  <li><Link to="/travel-styles/faith-based-travel">Faith</Link></li>
-                  <li><Link to="/travel-styles/solo-travel-tours">Solo Traveler</Link></li>
+                  <li><Link to="/travel-styles/classic-tours">Tour Kinh Điển</Link></li>
+                  <li><Link to="/travel-styles/spotlight-tours">Tour Tiêu Điểm</Link></li>
+                  <li><Link to="/travel-styles/cruise-tours">Tour Du Thuyền</Link></li>
+                  <li><Link to="/travel-styles/faith-based-travel">Tour Hành Hương</Link></li>
+                  <li><Link to="/travel-styles/solo-travel-tours">Du Lịch Tự Túc</Link></li>
                 </ul>
               </div>
             </div>
           </div>
 
           <div className="nav-dropdown">
-            <a href="#" className="nav-link">Why Collette ▾</a>
+            <a href="#" className="nav-link" onClick={(e) => e.preventDefault()}>Về Chúng Tôi ▾</a>
             <div className="mega-menu why-collette-menu">
               <div className="mega-sidebar">
                 <Link to="/why-collette" className="mega-sidebar-item active">
-                  <span>Why Collette</span>
+                  <span>Vì Sao Chọn Chúng Tôi</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </Link>
                 <Link to="/why-collette/our-values" className="mega-sidebar-item">
-                  <span>Our Values</span>
+                  <span>Giá Trị Cốt Lõi</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </Link>
                 <Link to="/why-collette/sustainable-travel" className="mega-sidebar-item">
-                  <span>Sustainable Travel</span>
+                  <span>Du Lịch Bền Vững</span>
                   <span className="mega-sidebar-arrow">›</span>
                 </Link>
               </div>
               <div className="mega-content">
                 <div className="mega-content-header">
-                  <h3>Why Collette</h3>
+                  <h3>Về WWWTravel</h3>
                   <div className="mega-actions">
                     <Link to="/why-collette" className="btn-learn-more">
-                      Learn More
+                      Tìm Hiểu Thêm
                     </Link>
                   </div>
                 </div>
                 <ul className="mega-list single-col">
-                  <li><Link to="/why-collette">The Collette Difference</Link></li>
-                  <li><Link to="/why-collette/our-values">Our Values</Link></li>
-                  <li><Link to="/why-collette/sustainable-travel">Sustainable Travel</Link></li>
+                  <li><Link to="/why-collette">Sự Khác Biệt Của WWWTravel</Link></li>
+                  <li><Link to="/why-collette/our-values">Giá Trị Cốt Lõi</Link></li>
+                  <li><Link to="/why-collette/sustainable-travel">Du Lịch Bền Vững</Link></li>
                 </ul>
               </div>
             </div>
           </div>
 
-          <Link className="nav-link" to="/deals">Deals</Link>
+          <Link className="nav-link" to="/deals">Ưu Đãi</Link>
           {isAdmin && (
             <Link className="nav-link" to="/admin">Quản trị</Link>
           )}
@@ -758,7 +625,7 @@ export default function Header() {
         <div className="header-actions">
           <div className="header-phone">
             <span>📞 0816969671</span>
-            <small>or call your travel advisor</small>
+            <small>hoặc gọi tư vấn viên</small>
           </div>
 
           <div ref={searchBoxRef} className="hdr-search-box">
@@ -769,7 +636,7 @@ export default function Header() {
                   ref={searchInputRef}
                   type="text"
                   className="hdr-search-input"
-                  placeholder="Tìm deal, tour, loại tour..."
+                  placeholder="Tìm ưu đãi, tour, loại tour..."
                   value={searchQuery}
                   onFocus={() => {
                     if (trimmedSearch) setDropdownOpen(true);
@@ -825,7 +692,7 @@ export default function Header() {
                   <>
                     {suggestedDeals.length > 0 && (
                       <div className="hdr-search-section">
-                        <div className="hdr-search-heading">Deals</div>
+                        <div className="hdr-search-heading">Ưu đãi</div>
                         {suggestedDeals.map((deal, idx) => (
                           <button
                             key={deal.maKhuyenMai ?? idx}
@@ -846,7 +713,7 @@ export default function Header() {
 
                     {suggestedTours.length > 0 && (
                       <div className="hdr-search-section">
-                        <div className="hdr-search-heading">Tours</div>
+                        <div className="hdr-search-heading">Tour du lịch</div>
                         {suggestedTours.map((tour) => {
                           const priceText = formatVND(tour.giaNguoiLon);
                           return (
@@ -1161,6 +1028,7 @@ export default function Header() {
           </div>
         </div>
       )}
-    </header>
+      </header>
+    </>
   );
 }

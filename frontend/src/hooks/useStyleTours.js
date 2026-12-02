@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { tourApi } from '../api/tour/tourApi';
 
 export function formatShortTourName(rawName, fallbackDest = '') {
@@ -14,48 +15,30 @@ export function formatShortTourName(rawName, fallbackDest = '') {
 }
 
 export default function useStyleTours({ phongCach = null, size = 9 } = {}) {
-  const [tours, setTours] = useState([]);
-  const [totalElements, setTotalElements] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-
-    tourApi
-      .getTours({
+  const { data, isLoading: loading } = useQuery({
+    queryKey: ['styleTours', phongCach || 'ALL', size],
+    queryFn: async () => {
+      const res = await tourApi.getTours({
         ...(phongCach ? { phongCach } : {}),
         trang: 0,
         size,
-      })
-      .then((res) => {
-        if (!active) return;
-        const data = res?.data || {};
-        const list = Array.isArray(data.content)
-          ? data.content
-          : Array.isArray(data)
-          ? data
-          : [];
-        setTours(list);
-        setTotalElements(
-          typeof data.totalElements === 'number' ? data.totalElements : list.length
-        );
-      })
-      .catch((err) => {
-        console.error('Lỗi tải dữ liệu tour:', err);
-        if (active) {
-          setTours([]);
-          setTotalElements(0);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
+      const raw = res?.data || {};
+      const list = Array.isArray(raw.content)
+        ? raw.content
+        : Array.isArray(raw)
+        ? raw
+        : [];
+      return {
+        tours: list,
+        totalElements: typeof raw.totalElements === 'number' ? raw.totalElements : list.length,
+      };
+    },
+    staleTime: 2 * 60 * 1000,
+  });
 
-    return () => {
-      active = false;
-    };
-  }, [phongCach, size]);
+  const tours = data?.tours || [];
+  const totalElements = data?.totalElements || 0;
 
   const heroImage = useMemo(() => {
     const found = tours.find((t) => Boolean(t?.hinhAnhChinh));

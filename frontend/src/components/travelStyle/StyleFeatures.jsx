@@ -2,7 +2,7 @@ export default function StyleFeatures({ title, features }) {
     return (
         <section className="section style-features">
             <div className="container">
-                <h2>Why Travelers Love Our {title}</h2>
+                <h2>Vì Sao Du Khách Yêu Thích {title}</h2>
                 <div className="features-grid">
                     {features.map((item, index) => (
                         <div key={index} className="feature-card">

@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ShoppingCart, X } from 'lucide-react';
 import { tourApi } from '../api/tour/tourApi';
 import { reviewApi } from '../api/review/reviewApi';
@@ -57,14 +58,43 @@ export default function TourDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  // State cho Tour
-  const [tour, setTour] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  // Lay chi tiet tour bang TanStack Query
+  const {
+    data: tour = null,
+    isLoading: loadingTour,
+    error: tourQueryError,
+  } = useQuery({
+    queryKey: ['tourDetail', maTour],
+    queryFn: async () => {
+      const res = await tourApi.getTourById(maTour);
+      return res.data;
+    },
+    enabled: Boolean(maTour),
+    staleTime: 60 * 1000,
+  });
 
-  // State cho Reviews
-  const [reviews, setReviews] = useState([]);
-  const [loadingReviews, setLoadingReviews] = useState(true);
+  const loading = Boolean(maTour) && loadingTour;
+  const error = !maTour
+    ? 'Không tìm thấy mã Tour'
+    : tourQueryError
+      ? (() => {
+          const data = tourQueryError.response?.data;
+          if (typeof data === 'string') return data;
+          if (data && typeof data === 'object' && data.message) return data.message;
+          return 'Không thể tải thông tin tour';
+        })()
+      : null;
+
+  // Lay danh sach danh gia tour bang TanStack Query
+  const { data: reviews = [], isLoading: loadingReviews } = useQuery({
+    queryKey: ['tourReviews', maTour],
+    queryFn: async () => {
+      const res = await reviewApi.getByTour(maTour);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(maTour),
+    staleTime: 60 * 1000,
+  });
 
   // State thêm vào giỏ hàng
   const themVaoGioMut = useThemVaoGio();
@@ -103,43 +133,6 @@ export default function TourDetail() {
       );
     }
   };
-
-  useEffect(() => {
-    if (!maTour) {
-      setError('Không tìm thấy mã Tour');
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    tourApi
-      .getTourById(maTour)
-      .then((res) => {
-        setTour(res.data);
-        setError(null);
-      })
-      .catch((err) => {
-        let msg = 'Không thể tải thông tin tour';
-        const data = err.response?.data;
-        if (typeof data === 'string') msg = data;
-        else if (data && typeof data === 'object' && data.message)
-          msg = data.message;
-        setError(msg);
-      })
-      .finally(() => setLoading(false));
-
-    setLoadingReviews(true);
-    reviewApi
-      .getByTour(maTour)
-      .then((res) => {
-        setReviews(Array.isArray(res.data) ? res.data : []);
-      })
-      .catch((err) => {
-        console.error('Lỗi tải đánh giá:', err);
-        setReviews([]);
-      })
-      .finally(() => setLoadingReviews(false));
-  }, [maTour]);
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);

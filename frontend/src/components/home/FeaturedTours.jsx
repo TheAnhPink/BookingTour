@@ -7,7 +7,7 @@ import './../../styles/home.css';
 const TOURS_PER_PAGE = 3;
 
 export default function FeaturedTours() {
-  const { data, loading } = useFetch(homeApi.getFeaturedTours);
+  const { data, loading } = useFetch(homeApi.getFeaturedTours, ['featuredTours']);
   const [pageIndex, setPageIndex] = useState(0);
 
   const tours = useMemo(() => {

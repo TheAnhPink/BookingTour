@@ -7,7 +7,7 @@ import './../../styles/home.css';
 const ITEMS_PER_SLIDE = 3;
 
 export default function WhatsNew() {
-  const { data, loading } = useFetch(homeApi.getActiveDeals);
+  const { data, loading } = useFetch(homeApi.getActiveDeals, ['activeDeals']);
   const [slideIndex, setSlideIndex] = useState(0);
 
   const deals = useMemo(() => {

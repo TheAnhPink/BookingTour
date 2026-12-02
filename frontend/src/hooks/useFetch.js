@@ -1,20 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
-export default function useFetch(apiFunction) {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
+export default function useFetch(apiFunction, queryKey) {
+    const key = Array.isArray(queryKey)
+        ? queryKey
+        : queryKey
+            ? [queryKey]
+            : ['useFetch', apiFunction?.name || 'default'];
 
-    useEffect(() => {
-        apiFunction()
-            .then(res => {
-                setData(res.data);
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error(err);
-                setLoading(false);
-            });
-    }, [apiFunction]);
+    const { data = null, isLoading: loading, error, refetch } = useQuery({
+        queryKey: key,
+        queryFn: async () => {
+            const res = await apiFunction();
+            return res?.data;
+        },
+        staleTime: 60 * 1000,
+    });
 
-    return { data, loading };
+    return { data, loading, error, refetch };
 }

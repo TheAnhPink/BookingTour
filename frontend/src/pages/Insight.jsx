@@ -110,7 +110,7 @@ export default function Insight() {
       <div key={`landing-${transitionKey}`} className="fe-workspace fe-workspace--landing fe-fade-enter">
         <div className="fe-landing-inner">
           <h1 className="fe-landing-title">
-            <span>THE</span> FEELINGS ENGINE
+            <span>CỖ MÁY</span> CẢM XÚC AI
           </h1>
           <p className="fe-landing-kicker">
             KHÁM PHÁ THẾ GIỚI CÙNG CÔNG CỤ GỢI Ý CẢM XÚC AI

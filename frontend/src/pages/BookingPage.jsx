@@ -1001,8 +1001,7 @@ export default function BookingPage() {
                                         onChange={handleFieldChange}
                                     >
                                         <option value="CHUYEN_KHOAN">Chuyển khoản ngân hàng (VietQR)</option>
-                                        <option value="VNPAY">Thanh toán qua VNPAY</option>
-                                        <option value="MOMO">Ví điện tử MoMo</option>
+                                        <option value="VNPAY">Thanh toán qua cổng VNPAY</option>
                                     </select>
                                 </div>
 

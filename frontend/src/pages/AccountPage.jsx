@@ -198,7 +198,7 @@ export default function AccountPage() {
                     <User size={48} color="#94a3b8" style={{ marginBottom: 12 }} />
                     <h2 style={{ margin: '0 0 8px', color: '#0f172a' }}>Bạn chưa đăng nhập</h2>
                     <p style={{ margin: '0 0 20px', color: '#64748b', fontSize: 14.5 }}>
-                        Hãy bấm <strong>Log In / Sign Up</strong> ở thanh trên cùng để đăng nhập và quản lý thông tin tài khoản của bạn.
+                        Hãy bấm <strong>Đăng nhập / Đăng ký</strong> ở thanh trên cùng để đăng nhập và quản lý thông tin tài khoản của bạn.
                     </p>
                     <Link
                         to="/"

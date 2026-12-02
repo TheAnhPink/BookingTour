@@ -56,10 +56,10 @@ const SUBPAGES = [
     desc: 'Cam kết đồng hành cùng cộng đồng địa phương, bảo tồn di sản và trân trọng môi trường tự nhiên.',
   },
   {
-    to: '/why-collette/travel-company-history',
-    tag: 'LỊCH SỬ HÌNH THÀNH',
-    title: 'Lịch Sử & Hành Trình Phát Triển',
-    desc: 'Nhìn lại chặng đường phát triển và những dấu mốc tạo nên uy tín của thương hiệu.',
+    to: '/deals',
+    tag: 'ƯU ĐÃI ĐẶC BIỆT',
+    title: 'Chương Trình Khuyến Mãi',
+    desc: 'Khám phá các ưu đãi hấp dẫn đang mở bán để tiết kiệm chi phí cho chuyến đi tiếp theo của bạn.',
   },
 ];
 

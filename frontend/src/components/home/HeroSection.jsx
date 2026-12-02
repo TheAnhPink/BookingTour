@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import useFetch from '../../hooks/useFetch';
 import { homeApi } from '../../api/home/homeApi';
@@ -32,11 +33,10 @@ const formatVND = (value) => {
 };
 
 export default function HeroSection() {
-  const { data } = useFetch(homeApi.getBanner);
+  const { data } = useFetch(homeApi.getBanner, ['homeBanner']);
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
-  const [tours, setTours] = useState([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const searchContainerRef = useRef(null);
@@ -54,29 +54,20 @@ export default function HeroSection() {
     setBgImage(imagePool[randomIndex]);
   }, [imagePool]);
 
-  // Tải danh sách tour để lọc theo tên tour và điểm đến
-  useEffect(() => {
-    let active = true;
-    tourApi
-      .getTours({ trang: 0, size: 200 })
-      .then((res) => {
-        if (!active) return;
-        const payload = res?.data || {};
-        const list = Array.isArray(payload.content)
-          ? payload.content
-          : Array.isArray(payload)
-            ? payload
-            : [];
-        setTours(list);
-      })
-      .catch(() => {
-        if (active) setTours([]);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Dùng chung cache TanStack Query với Header & TourList
+  const { data: tours = [] } = useQuery({
+    queryKey: ['allToursForFacets'],
+    queryFn: async () => {
+      const res = await tourApi.getTours({ trang: 0, size: 500 });
+      const payload = res?.data || {};
+      return Array.isArray(payload.content)
+        ? payload.content
+        : Array.isArray(payload)
+          ? payload
+          : [];
+    },
+    staleTime: 2 * 60 * 1000,
+  });
 
   // Đóng dropdown khi click ra ngoài vùng tìm kiếm
   useEffect(() => {
@@ -218,7 +209,7 @@ export default function HeroSection() {
             <div className="hero-search-dropdown">
               {matchedTours.length > 0 && (
                 <div className="hero-search-section">
-                  <div className="hero-search-heading">Tours</div>
+                  <div className="hero-search-heading">Tour du lịch</div>
                   {matchedTours.map((tour, idx) => {
                     const priceText = formatVND(tour.giaNguoiLon);
                     return (
@@ -243,7 +234,7 @@ export default function HeroSection() {
 
               {matchedDestinations.length > 0 && (
                 <div className="hero-search-section">
-                  <div className="hero-search-heading">Destinations</div>
+                  <div className="hero-search-heading">Điểm đến</div>
                   {matchedDestinations.map((dest) => (
                     <button
                       key={dest}

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { dealApi } from '../../api/deals/dealApi';
 import useFetch from '../../hooks/useFetch';
 import DealCard from './DealCard';
@@ -12,8 +12,12 @@ const FILTER_TABS = [
 ];
 
 export default function CurrentDeals() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const maKhuyenMaiParam = searchParams.get('maKhuyenMai') || '';
+  const queryParam = (searchParams.get('q') || '').trim().toLowerCase();
+
   const fetchDeals = useCallback(() => dealApi.getActiveDeals(), []);
-  const { data, loading } = useFetch(fetchDeals);
+  const { data, loading } = useFetch(fetchDeals, ['activeDeals']);
   const [activeFilter, setActiveFilter] = useState('ALL');
 
   const deals = useMemo(() => {
@@ -23,16 +27,28 @@ export default function CurrentDeals() {
   }, [data]);
 
   const filteredDeals = useMemo(() => {
-    if (activeFilter === 'ALL') return deals;
+    let list = deals;
+    if (maKhuyenMaiParam) {
+      const matched = list.filter((d) => String(d.maKhuyenMai) === String(maKhuyenMaiParam));
+      if (matched.length > 0) return matched;
+    }
+    if (queryParam) {
+      list = list.filter(
+        (d) =>
+          (d.tenChuongTrinh || '').toLowerCase().includes(queryParam) ||
+          (d.moTa || '').toLowerCase().includes(queryParam)
+      );
+    }
+    if (activeFilter === 'ALL') return list;
     if (activeFilter === 'PERCENT') {
-      return deals.filter(
+      return list.filter(
         (d) => d.loaiGiamGia === 'PHAN_TRAM' || d.loaiGiamGia === 'Phần trăm'
       );
     }
-    return deals.filter(
+    return list.filter(
       (d) => d.loaiGiamGia !== 'PHAN_TRAM' && d.loaiGiamGia !== 'Phần trăm'
     );
-  }, [deals, activeFilter]);
+  }, [deals, activeFilter, maKhuyenMaiParam, queryParam]);
 
   if (loading) {
     return (
@@ -73,6 +89,15 @@ export default function CurrentDeals() {
           </div>
 
           <div className="dl-filter-bar" role="tablist" aria-label="Lọc loại ưu đãi">
+            {(maKhuyenMaiParam || queryParam) && (
+              <button
+                type="button"
+                className="dl-filter-btn"
+                onClick={() => setSearchParams({})}
+              >
+                Xem tất cả ưu đãi
+              </button>
+            )}
             {FILTER_TABS.map((tab) => (
               <button
                 key={tab.id}

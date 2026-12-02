@@ -81,6 +81,8 @@ public class SecurityConfig {
                                 "/api/khuyen-mai/**",
                                 "/api/danh-gia/**",
                                 "/api/tim-kiem/**").permitAll()
+                        // Gợi ý tour theo cảm xúc AI (/insight) mở cho cả khách chưa đăng nhập
+                        .requestMatchers(HttpMethod.POST, "/api/tour/ai-feeling").permitAll()
                         .requestMatchers("/api/gio-hang/**").permitAll()
                         // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()

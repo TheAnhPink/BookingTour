@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
     Receipt,
     CalendarClock,
@@ -54,9 +55,8 @@ function layMauTrangThai(trangThai) {
 
 export default function LichSuDonHangPanel() {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const [boLocTrangThai, setBoLocTrangThai] = useState('ALL');
-    const [danhSachDon, setDanhSachDon] = useState([]);
-    const [dangTai, setDangTai] = useState(true);
     const [thongBao, setThongBao] = useState(null);
 
     // Hop thoai chi tiet / hoa don
@@ -73,7 +73,6 @@ export default function LichSuDonHangPanel() {
     });
     const [loiHuy, setLoiHuy] = useState({});
     const [thongBaoLoiHuy, setThongBaoLoiHuy] = useState('');
-    const [dangHuy, setDangHuy] = useState(false);
 
     // Hop thoai doi lich khoi hanh
     const [donDangDoiLich, setDonDangDoiLich] = useState(null);
@@ -83,30 +82,52 @@ export default function LichSuDonHangPanel() {
     const [hanhKhachDoiLich, setHanhKhachDoiLich] = useState([]);
     const [loiDoiLich, setLoiDoiLich] = useState({});
     const [thongBaoLoiDoi, setThongBaoLoiDoi] = useState('');
-    const [dangDoiLich, setDangDoiLich] = useState(false);
 
     // Hop thoai danh gia tour hoan thanh
     const [donDangDanhGia, setDonDangDanhGia] = useState(null);
     const [soSaoChon, setSoSaoChon] = useState(5);
     const [noiDungDanhGia, setNoiDungDanhGia] = useState('');
     const [loiDanhGia, setLoiDanhGia] = useState('');
-    const [dangGuiDanhGia, setDangGuiDanhGia] = useState(false);
 
-    const taiDanhSachDon = async (trangThai = boLocTrangThai) => {
-        try {
-            setDangTai(true);
-            const data = await donHangKhachApi.layDanhSachDonCuaToi(trangThai);
-            setDanhSachDon(Array.isArray(data) ? data : []);
-        } catch {
-            setDanhSachDon([]);
-        } finally {
-            setDangTai(false);
-        }
-    };
+    // Lay danh sach don hang bang TanStack Query
+    const { data: danhSachDon = [], isLoading: dangTai } = useQuery({
+        queryKey: ['donHangCuaToi', boLocTrangThai],
+        queryFn: async () => {
+            const data = await donHangKhachApi.layDanhSachDonCuaToi(boLocTrangThai);
+            return Array.isArray(data) ? data : [];
+        },
+        staleTime: 30 * 1000,
+    });
 
-    useEffect(() => {
-        taiDanhSachDon(boLocTrangThai);
-    }, [boLocTrangThai]);
+    const huyDonMut = useMutation({
+        mutationFn: ({ maDonHang, duLieu }) => donHangKhachApi.huyDonCuaToi(maDonHang, duLieu),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+        },
+    });
+
+    const doiLichMut = useMutation({
+        mutationFn: ({ maDonHang, duLieu }) => donHangKhachApi.doiLichKhoiHanh(maDonHang, duLieu),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+        },
+    });
+
+    const danhGiaMut = useMutation({
+        mutationFn: ({ maDonHang, payload, laChinhSua }) =>
+            laChinhSua
+                ? donHangKhachApi.capNhatDanhGiaDonHang(maDonHang, payload)
+                : donHangKhachApi.guiDanhGiaDonHang(maDonHang, payload),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['donHangCuaToi'] });
+            queryClient.invalidateQueries({ queryKey: ['latestReviews'] });
+            queryClient.invalidateQueries({ queryKey: ['tourReviews'] });
+        },
+    });
+
+    const dangHuy = huyDonMut.isPending;
+    const dangDoiLich = doiLichMut.isPending;
+    const dangGuiDanhGia = danhGiaMut.isPending;
 
     const hienThongBao = (loai, noiDung) => {
         setThongBao({ loai, noiDung });
@@ -203,8 +224,10 @@ export default function LichSuDonHangPanel() {
         }
 
         try {
-            setDangHuy(true);
-            await donHangKhachApi.huyDonCuaToi(donDangHuy.maDonHang, bieuMauHuy);
+            await huyDonMut.mutateAsync({
+                maDonHang: donDangHuy.maDonHang,
+                duLieu: bieuMauHuy,
+            });
             setDonDangHuy(null);
             hienThongBao(
                 'success',
@@ -212,13 +235,10 @@ export default function LichSuDonHangPanel() {
                     ? 'Hủy tour thành công! Quản trị viên sẽ kiểm tra và chuyển khoản hoàn tiền theo thông tin bạn cung cấp.'
                     : 'Hủy tour thành công!'
             );
-            taiDanhSachDon(boLocTrangThai);
         } catch (err) {
             const parsed = parseAuthError(err, 'Không thể hủy đơn hàng.');
             setLoiHuy(parsed.fieldErrors || {});
             setThongBaoLoiHuy(parsed.message);
-        } finally {
-            setDangHuy(false);
         }
     };
 
@@ -235,22 +255,21 @@ export default function LichSuDonHangPanel() {
         }
 
         try {
-            setDangDoiLich(true);
-            await donHangKhachApi.doiLichKhoiHanh(donDangDoiLich.maDonHang, {
-                maLichKhoiHanhMoi: Number(maLichMoiChon),
-                phuongThucThanhToan: phuongThucPhiDoi,
-                ghiChu: ghiChuDoiLich,
-                danhSachHanhKhach: hanhKhachDoiLich,
+            await doiLichMut.mutateAsync({
+                maDonHang: donDangDoiLich.maDonHang,
+                duLieu: {
+                    maLichKhoiHanhMoi: Number(maLichMoiChon),
+                    phuongThucThanhToan: phuongThucPhiDoi,
+                    ghiChu: ghiChuDoiLich,
+                    danhSachHanhKhach: hanhKhachDoiLich,
+                },
             });
             setDonDangDoiLich(null);
             hienThongBao('success', 'Đổi lịch khởi hành và thanh toán phí dịch vụ 200.000 đ thành công!');
-            taiDanhSachDon(boLocTrangThai);
         } catch (err) {
             const parsed = parseAuthError(err, 'Không thể đổi lịch khởi hành.');
             setLoiDoiLich(parsed.fieldErrors || {});
             setThongBaoLoiDoi(parsed.message);
-        } finally {
-            setDangDoiLich(false);
         }
     };
 
@@ -277,16 +296,14 @@ export default function LichSuDonHangPanel() {
 
         const laChinhSua = Boolean(donDangDanhGia.daDanhGia);
         try {
-            setDangGuiDanhGia(true);
-            const payload = {
-                soSao: soSaoChon,
-                binhLuan: noiDungDanhGia.trim(),
-            };
-            if (laChinhSua) {
-                await donHangKhachApi.capNhatDanhGiaDonHang(donDangDanhGia.maDonHang, payload);
-            } else {
-                await donHangKhachApi.guiDanhGiaDonHang(donDangDanhGia.maDonHang, payload);
-            }
+            await danhGiaMut.mutateAsync({
+                maDonHang: donDangDanhGia.maDonHang,
+                payload: {
+                    soSao: soSaoChon,
+                    binhLuan: noiDungDanhGia.trim(),
+                },
+                laChinhSua,
+            });
             setDonDangDanhGia(null);
             hienThongBao(
                 'success',
@@ -294,7 +311,6 @@ export default function LichSuDonHangPanel() {
                     ? 'Cập nhật đánh giá thành công!'
                     : 'Cảm ơn bạn đã gửi đánh giá cho chuyến đi!'
             );
-            taiDanhSachDon(boLocTrangThai);
         } catch (err) {
             setLoiDanhGia(
                 parseAuthError(
@@ -302,8 +318,6 @@ export default function LichSuDonHangPanel() {
                     laChinhSua ? 'Không thể cập nhật đánh giá lúc này.' : 'Không thể gửi đánh giá lúc này.'
                 ).message
             );
-        } finally {
-            setDangGuiDanhGia(false);
         }
     };
 

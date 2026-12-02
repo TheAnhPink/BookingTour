@@ -21,11 +21,11 @@ const features = [
 
 export default function PremiumExperience() {
   return (
-    <section className="pe-section" aria-label="Trải nghiệm cao cấp Collette">
+    <section className="pe-section" aria-label="Trải nghiệm cao cấp WWWTravel">
       <div className="pe-inner-wide">
         <div className="pe-header">
           <span className="pe-eyebrow">TRẢI NGHIỆM ĐẶC QUYỀN</span>
-          <h2>Trải Nghiệm Cao Cấp Cùng Collette</h2>
+          <h2>Trải Nghiệm Cao Cấp Cùng WWWTravel</h2>
           <p>Dẫn Dắt Bởi Chuyên Gia, Hoàn Thiện Qua Từng Hành Trình Của Du Khách.</p>
         </div>
 

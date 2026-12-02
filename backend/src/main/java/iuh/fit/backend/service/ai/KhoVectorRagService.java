@@ -34,6 +34,12 @@ public class KhoVectorRagService {
     private static final long THOI_GIAN_LAM_MOI_MS = 15 * 60 * 1000L; // Tu cap nhat lai sau 15 phut
     private static final Pattern BO_DAU_TIENG_VIET = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
     private static final DateTimeFormatter DINH_DANG_NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Set<String> TU_DUNG_TIENG_VIET = Set.of(
+            "tour", "du", "lich", "cua", "cho", "voi", "nhung", "cac", "nay", "duoc",
+            "khong", "mot", "hai", "ba", "co", "la", "va", "tai", "tu", "den", "gia",
+            "re", "dat", "duoi", "tren", "trieu", "tr", "ngan", "sach", "tim", "goi",
+            "xem", "nao", "toi", "minh", "ban", "em", "anh", "chi", "nha", "nhe"
+    );
 
     private final TourRepository tourRepository;
     private final KhuyenMaiRepository khuyenMaiRepository;
@@ -249,10 +255,40 @@ public class KhoVectorRagService {
                 .toList();
     }
 
-    // Tach tu don va cum 2 tu khong dau de tim tieng Viet chinh xac hon
+    // Lay toan bo tai lieu theo loai de loc gia/chu de chinh xac
+    @Transactional(readOnly = true)
+    public List<TaiLieuVector> layTatCaTaiLieuTheoLoai(String loaiTaiLieu) {
+        damBaoDaNapChiMuc();
+        return danhSachTaiLieu.stream()
+                .filter(tl -> loaiTaiLieu.equals(tl.getLoaiTaiLieu()))
+                .toList();
+    }
+
+    // Cham diem tuong dong vector cho mot tap tai lieu da loc san
+    @Transactional(readOnly = true)
+    public List<KetQuaTimKiemVector> chamDiemDanhSach(String cauHoi, List<TaiLieuVector> danhSachLoc) {
+        damBaoDaNapChiMuc();
+        if (danhSachLoc == null || danhSachLoc.isEmpty()) return Collections.emptyList();
+        Map<String, Double> vectorCauHoi = taoVectorTfIdf(tachTu(cauHoi), this.bangIdf);
+        if (vectorCauHoi.isEmpty()) {
+            return danhSachLoc.stream()
+                    .map(tl -> new KetQuaTimKiemVector(tl, 0.0))
+                    .toList();
+        }
+        return danhSachLoc.stream()
+                .map(tl -> new KetQuaTimKiemVector(tl, tinhDoTuongDongCosine(vectorCauHoi, tl.getVector())))
+                .sorted(Comparator.comparingDouble(KetQuaTimKiemVector::getDiemTuongDong).reversed())
+                .toList();
+    }
+
+    // Tach tu don va cum 2 tu khong dau, loai cum so sanh "re nhat" de tranh nham "nhat" thanh Nhat Ban
     private List<String> tachTu(String vanBan) {
         if (vanBan == null) return Collections.emptyList();
-        String daChuanHoa = Normalizer.normalize(vanBan.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        String daLamSach = vanBan.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(rẻ|đắt|cao|thấp|tốt|đẹp|mới|gần|nhiều|ít)\\s+nhất\\b", " ")
+                .replaceAll("\\bnhất\\b", " ");
+
+        String daChuanHoa = Normalizer.normalize(daLamSach, Normalizer.Form.NFD);
         daChuanHoa = BO_DAU_TIENG_VIET.matcher(daChuanHoa).replaceAll("")
                 .replace('đ', 'd')
                 .replaceAll("[^a-z0-9\\s]", " ")
@@ -261,14 +297,18 @@ public class KhoVectorRagService {
         if (daChuanHoa.isEmpty()) return Collections.emptyList();
         String[] cacTu = daChuanHoa.split("\\s+");
 
-        List<String> ketQua = new ArrayList<>();
-        for (int i = 0; i < cacTu.length; i++) {
-            String tu = cacTu[i];
-            if (tu.length() >= 2) {
-                ketQua.add(tu);
+        List<String> tuHopLe = new ArrayList<>();
+        for (String tu : cacTu) {
+            if (tu.length() >= 2 && !TU_DUNG_TIENG_VIET.contains(tu)) {
+                tuHopLe.add(tu);
             }
-            if (i + 1 < cacTu.length && cacTu[i].length() >= 2 && cacTu[i + 1].length() >= 2) {
-                ketQua.add(cacTu[i] + "_" + cacTu[i + 1]);
+        }
+
+        List<String> ketQua = new ArrayList<>();
+        for (int i = 0; i < tuHopLe.size(); i++) {
+            ketQua.add(tuHopLe.get(i));
+            if (i + 1 < tuHopLe.size()) {
+                ketQua.add(tuHopLe.get(i) + "_" + tuHopLe.get(i + 1));
             }
         }
         return ketQua;

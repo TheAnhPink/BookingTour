@@ -29,7 +29,7 @@ export default function AdminLayout() {
                 <div className="sidebar-header">
                     <Link to="/admin" className="admin-logo">
                         <ShieldCheck size={22} strokeWidth={2} />
-                        <span>Admin Panel</span>
+                        <span>Quản Trị WWWTravel</span>
                     </Link>
                 </div>
                 <nav className="sidebar-nav">
