@@ -4,6 +4,7 @@ import { tourApi } from '../api/tour/tourApi';
 import { bookingApi } from '../api/booking/bookingApi';
 import { dealApi } from '../api/deals/dealApi';
 import { useAuth } from '../context/AuthContext';
+import { useGioHang, useXoaKhoiGio } from '../hooks/useGioHang';
 import '../styles/booking.css';
 
 const STEPS = [
@@ -104,6 +105,8 @@ export default function BookingPage() {
     const initialPromoParam = searchParams.get('maKhuyenMai') || '';
     const navigate = useNavigate();
     const { user } = useAuth();
+    const { data: gioHang = [] } = useGioHang();
+    const xoaKhoiGioMut = useXoaKhoiGio();
 
     const [tour, setTour] = useState(null);
     const [lichKH, setLichKH] = useState(null);
@@ -542,6 +545,17 @@ export default function BookingPage() {
             setFormError('');
             const res = await bookingApi.datTour(payload);
             const order = res.data;
+
+            // Xóa lịch khởi hành vừa đặt khỏi giỏ hàng (nếu có) và cập nhật badge giỏ hàng trên Header
+            const maLichSo = Number(maLichKH);
+            if (gioHang.some((item) => Number(item.maLichKhoiHanh) === maLichSo)) {
+                try {
+                    await xoaKhoiGioMut.mutateAsync(maLichSo);
+                } catch {
+                    // Không chặn luồng chuyển sang trang thanh toán nếu giỏ đã trống
+                }
+            }
+
             navigate(`/payment/${order.maDonHang}?method=${apiPaymentMethod}`);
         } catch (err) {
             const data = err.response?.data;
