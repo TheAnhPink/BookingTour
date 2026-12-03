@@ -32,11 +32,11 @@ public class DatTourServiceImpl implements DatTourService {
     @Override
     @Transactional
     public DatTourResponse datTour(DatTourRequest request, Long maNguoiDung) {
-        // 1. Lấy thông tin lịch khởi hành (Khóa chống overbooking)
+        // Lấy thông tin lịch khởi hành (Khóa chống overbooking)
         LichKhoiHanh lichKH = lichKhoiHanhRepository.findByIdWithLock(request.getMaLichKH())
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy lịch khởi hành"));
 
-        // 2. Đếm số lượng khách
+        // Đếm số lượng khách
         int soLuongNguoiLon = 0, soLuongTreEm = 0, soLuongEmBe = 0;
         for (var hk : request.getDanhSachHanhKhach()) {
             if ("NGUOI_LON".equals(hk.getLoaiHanhKhach())) soLuongNguoiLon++;
@@ -45,12 +45,12 @@ public class DatTourServiceImpl implements DatTourService {
         }
         int tongSoKhach = soLuongNguoiLon + soLuongTreEm + soLuongEmBe;
 
-        // 3. Kiểm tra chỗ trống
+        // Kiểm tra chỗ trống
         if (lichKH.getSoChoConLai() < tongSoKhach) {
             throw new RuntimeException("Tour đã hết chỗ hoặc không đủ chỗ cho số lượng khách này!");
         }
 
-        // 4. Tính toán giá tiền
+        // Tính toán giá tiền
         Tour tour = lichKH.getTour();
         BigDecimal giaNguoiLon = tour.getGiaNguoiLon();
         BigDecimal giaTreEm = tour.getGiaTreEm();
@@ -60,25 +60,23 @@ public class DatTourServiceImpl implements DatTourService {
                 .add(giaTreEm.multiply(BigDecimal.valueOf(soLuongTreEm)))
                 .add(giaEmBe.multiply(BigDecimal.valueOf(soLuongEmBe)));
 
-        // 5. Tính tiền giảm giá
+        // Tính tiền giảm giá
         BigDecimal tienGiam = BigDecimal.ZERO;
 
-        // 5.1 Chiết khấu khách hàng thân thiết (>= 3 đơn thành công -> giảm 3%)
-        // SỬA LỖI: Dùng Enum thay vì String (giả sử Entity của bạn dùng Enum TrangThaiDonHang)
+        // Chiết khấu khách hàng thân thiết (>= 3 đơn thành công -> giảm 3%)
         int soDonThanhCong = donHangRepository.countByNguoiDung_MaNguoiDungAndTrangThai(maNguoiDung, TrangThaiDonHang.DA_XAC_NHAN);
         if (soDonThanhCong >= 3) {
-            // Tính 3% (0.03)
+            // Tính 3%
             BigDecimal giamVip = tongTien.multiply(new BigDecimal("0.03"));
             tienGiam = tienGiam.add(giamVip);
         }
 
-        // 5.2 Áp dụng mã khuyến mãi (nếu có)
+        // Áp dụng mã khuyến mãi
         KhuyenMai km = null; // Khai báo ngoài để lưu vào DonHang
         if (request.getMaKhuyenMai() != null) {
             km = khuyenMaiRepository.findById(request.getMaKhuyenMai())
                     .orElseThrow(() -> new NotFoundException("Mã khuyến mãi không tồn tại"));
 
-            // SỬA LỖI: Check null an toàn cho số lượng
             int daDung = km.getSoLuongDaDung() != null ? km.getSoLuongDaDung() : 0;
             int toiDa = km.getSoLuongToiDa() != null ? km.getSoLuongToiDa() : Integer.MAX_VALUE;
 
@@ -86,7 +84,6 @@ public class DatTourServiceImpl implements DatTourService {
                 BigDecimal giamKM = BigDecimal.ZERO;
 
                 if (km.getLoaiGiamGia() == LoaiGiamGia.PHAN_TRAM) {
-                    // SỬA LỖI: Chia phần trăm phải có RoundingMode để tránh lỗi ArithmeticException
                     giamKM = tongTien.multiply(km.getGiaTriGiam())
                             .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
 
@@ -111,7 +108,7 @@ public class DatTourServiceImpl implements DatTourService {
         if (tienGiam.compareTo(tongTien) > 0) tienGiam = tongTien;
         BigDecimal thanhTien = tongTien.subtract(tienGiam);
 
-        // 6. Lưu Đơn Hàng
+        // Lưu Đơn Hàng
         NguoiDung nguoiDung = nguoiDungRepository.findById(maNguoiDung)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
 
@@ -128,7 +125,7 @@ public class DatTourServiceImpl implements DatTourService {
         donHang.setKhuyenMai(km);
         donHang = donHangRepository.save(donHang);
 
-        // 7. Lưu Chi Tiết Đơn Hàng
+        // Lưu Chi Tiết Đơn Hàng
         ChiTietDonHang chiTiet = new ChiTietDonHang();
         chiTiet.setDonHang(donHang);
         chiTiet.setLichKhoiHanh(lichKH);
@@ -140,7 +137,7 @@ public class DatTourServiceImpl implements DatTourService {
         chiTiet.setDonGiaEmBe(giaEmBe);
         chiTiet = chiTietDonHangRepository.save(chiTiet);
 
-        // 8. Lưu Danh sách Hành Khách
+        // Lưu Danh sách Hành Khách
         List<HanhKhach> dsHanhKhach = new ArrayList<>();
         for (var hkReq : request.getDanhSachHanhKhach()) {
             HanhKhach hk = new HanhKhach();
@@ -157,7 +154,7 @@ public class DatTourServiceImpl implements DatTourService {
         }
         hanhKhachRepository.saveAll(dsHanhKhach);
 
-        // 9. Lưu Thanh Toán
+        //Lưu Thanh Toán
         PhuongThucThanhToan ptThanhToan = parsePhuongThucThanhToan(request.getPhuongThucThanhToan());
 
         ThanhToan thanhToan = new ThanhToan();
@@ -169,7 +166,7 @@ public class DatTourServiceImpl implements DatTourService {
         thanhToan.setThoiGian(LocalDateTime.now());
         thanhToanRepository.save(thanhToan);
 
-        // 10. CẬP NHẬT SỐ CHỖ CÒN LẠI (tự chuyển HET_CHO khi về 0)
+        //CẬP NHẬT SỐ CHỖ CÒN LẠI (tự chuyển HET_CHO khi về 0)
         int soChoConLaiMoi = lichKH.getSoChoConLai() - tongSoKhach;
         lichKH.setSoChoConLai(soChoConLaiMoi);
         if (soChoConLaiMoi <= 0) {
@@ -177,7 +174,7 @@ public class DatTourServiceImpl implements DatTourService {
         }
         lichKhoiHanhRepository.save(lichKH);
 
-        // 11. Trả kết quả
+        //Trả kết quả
         return DatTourResponse.builder()
                 .maDonHang(donHang.getMaDonHang())
                 .tongTien(tongTien)

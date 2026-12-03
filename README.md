@@ -153,7 +153,8 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-Backend chạy tại: `http://localhost:8080`
+Backend chạy tại: `http://localhost:8080`  
+Tài liệu API (Swagger UI): `http://localhost:8080/swagger-ui.html` *(bấm nút **Authorize** và dán JWT để test các API cần đăng nhập)*.
 
 ### Bước 5: Chạy Frontend Web (`frontend/` — Môn WWW)
 
@@ -177,12 +178,14 @@ npm start     # Mở bằng Expo Go trên điện thoại
 
 ---
 
-## 6. Chạy test ở Backend
+## 6. Chạy test ở Backend & Postman Collection
 
+- Chạy Unit Test & Controller Test:
 ```bash
 cd backend
 .\mvnw.cmd test
 ```
+- **Postman Collection:** Import file [`postman/BookingTour_Collection.json`](postman/BookingTour_Collection.json) vào Postman (đã có sẵn biến `{{baseUrl}}`, tự lưu `{{token}}` / `{{adminToken}}` và đầy đủ cả request thành công lẫn test lỗi 400/401/403/404).
 
 ---
 

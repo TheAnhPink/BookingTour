@@ -1,0 +1,386 @@
+{
+  "info": {
+    "_postman_id": "a7b8c9d0-1234-4567-89ab-bookingtour01",
+    "name": "BookingTour (WWWTravel) API Collection",
+    "description": "Bộ sưu tập API kiểm thử đồ án BookingTour (gồm cả trường hợp thành công 200 và lỗi 400/401/403/404).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "maTour", "value": "1", "type": "string" },
+    { "key": "maDonHang", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth (Đăng ký / Đăng nhập / Me / Lỗi)",
+      "item": [
+        {
+          "name": "Đăng ký tài khoản mới (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/dang-ky",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hoTen\": \"Nguyễn Văn Test\",\n  \"email\": \"test_postman@gmail.com\",\n  \"matKhau\": \"12345678\",\n  \"soDienThoai\": \"0909888777\",\n  \"ngaySinh\": \"2000-05-15\",\n  \"cccdHoChieu\": \"012345678909\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[Lỗi 400] Đăng ký sai @Valid (rỗng, sai email, dưới 18 tuổi)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/dang-ky",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hoTen\": \"\",\n  \"email\": \"sai-dinh-dang\",\n  \"matKhau\": \"123\",\n  \"soDienThoai\": \"12345\",\n  \"ngaySinh\": \"2020-01-01\",\n  \"cccdHoChieu\": \"123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Đăng nhập Khách hàng (200 - tự lưu token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "if (res.maTruyCap) pm.collectionVariables.set('token', res.maTruyCap);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/dang-nhap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dinhDanh\": \"an.nguyen@gmail.com\",\n  \"matKhau\": \"12345678\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Đăng nhập Admin (200 - tự lưu adminToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "if (res.maTruyCap) pm.collectionVariables.set('adminToken', res.maTruyCap);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/dang-nhap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dinhDanh\": \"admin@bookingtour.com\",\n  \"matKhau\": \"12345678\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[Lỗi 400] Đăng nhập sai mật khẩu",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/dang-nhap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dinhDanh\": \"an.nguyen@gmail.com\",\n  \"matKhau\": \"sai-mat-khau\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Lấy thông tin cá nhân /me (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "[Lỗi 401] Gọi /me không có JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Tour & Gợi ý tìm kiếm",
+      "item": [
+        {
+          "name": "Danh sách Tour phân trang & lọc giá (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tour?trang=0&size=10&giaMin=1000000&giaMax=15000000"
+          }
+        },
+        {
+          "name": "Gợi ý tìm kiếm (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tim-kiem/goi-y?q=đà nẵng&limit=5"
+          }
+        },
+        {
+          "name": "Chi tiết Tour tồn tại (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tour/{{maTour}}"
+          }
+        },
+        {
+          "name": "[Lỗi 404] Chi tiết Tour không tồn tại",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/tour/999999"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Giỏ hàng (HttpSession)",
+      "item": [
+        {
+          "name": "Thêm tour vào giỏ hàng (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/gio-hang",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maLichKhoiHanh\": 1,\n  \"soLuongNguoiLon\": 2,\n  \"soLuongTreEm\": 0,\n  \"soLuongEmBe\": 0\n}"
+            }
+          }
+        },
+        {
+          "name": "Xem giỏ hàng hiện tại (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/gio-hang"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Đặt tour & Thanh toán",
+      "item": [
+        {
+          "name": "Đặt tour (200 - tự lưu maDonHang)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.maDonHang) pm.collectionVariables.set('maDonHang', String(res.maDonHang));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/dat-tour",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maLichKH\": 1,\n  \"danhSachHanhKhach\": [\n    {\n      \"hoTen\": \"Nguyễn Văn An\",\n      \"loaiHanhKhach\": \"NGUOI_LON\",\n      \"ngaySinh\": \"1995-10-15\",\n      \"gioiTinh\": \"Nam\",\n      \"cccdHoChieu\": \"012345678913\"\n    }\n  ],\n  \"maKhuyenMai\": null,\n  \"ghiChu\": \"Test đặt tour qua Postman\",\n  \"phuongThucThanhToan\": \"CHUYEN_KHOAN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[Lỗi 401] Đặt tour khi chưa đăng nhập",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/dat-tour",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maLichKH\": 1,\n  \"danhSachHanhKhach\": []\n}"
+            }
+          }
+        },
+        {
+          "name": "Khởi tạo thanh toán VietQR (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public/thanh-toan/khoi-tao/{{maDonHang}}?phuongThuc=VIETQR"
+          }
+        },
+        {
+          "name": "Khởi tạo thanh toán VNPay (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public/thanh-toan/khoi-tao/{{maDonHang}}?phuongThuc=VNPAY"
+          }
+        },
+        {
+          "name": "Kiểm tra trạng thái thanh toán (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/public/thanh-toan/trang-thai/{{maDonHang}}"
+          }
+        },
+        {
+          "name": "Giả lập thanh toán thành công Demo (200)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/public/thanh-toan/vietqr/gia-lap-thanh-cong/{{maDonHang}}"
+          }
+        },
+        {
+          "name": "[Lỗi 401] Webhook SePay sai API Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Apikey sai_key_gia_mao" }
+            ],
+            "url": "{{baseUrl}}/api/public/thanh-toan/vietqr/webhook",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferType\": \"in\",\n  \"content\": \"WWWTRAVEL DH1\",\n  \"transferAmount\": 5000000\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Khách hàng — Đơn hàng & Đánh giá",
+      "item": [
+        {
+          "name": "Lịch sử đơn hàng của tôi (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/customer/don-hang"
+          }
+        },
+        {
+          "name": "Chi tiết đơn hàng của tôi (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/customer/don-hang/{{maDonHang}}"
+          }
+        },
+        {
+          "name": "Cập nhật đánh giá tour (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{baseUrl}}/api/customer/don-hang/{{maDonHang}}/danh-gia",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"soSao\": 5,\n  \"noiDung\": \"Tour tổ chức rất chu đáo, hướng dẫn viên nhiệt tình!\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Trợ lý AI & Gợi ý cảm xúc",
+      "item": [
+        {
+          "name": "Chat AI tìm 3 tour rẻ nhất có biển (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/public/ai-chat",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"3 tour rẻ nhất có biển dưới 10 triệu\",\n  \"history\": [],\n  \"daDangNhap\": false,\n  \"tenNguoiDung\": \"\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Chat AI hỏi chính sách hủy tour (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/public/ai-chat",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Chính sách hủy tour và hoàn tiền thế nào?\",\n  \"history\": [],\n  \"daDangNhap\": false,\n  \"tenNguoiDung\": \"\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Gợi ý tour theo cảm xúc /ai-feeling (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/tour/ai-feeling",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Mình đang stress, muốn đi biển nghỉ dưỡng yên tĩnh\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[Lỗi 400] Gợi ý AI tin nhắn rỗng",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/tour/ai-feeling",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"   \"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Quản trị Admin & Kiểm tra phân quyền",
+      "item": [
+        {
+          "name": "Admin Dashboard thống kê năm 2026 (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/dashboard?nam=2026"
+          }
+        },
+        {
+          "name": "Admin Danh sách Tour (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/tours?trang=0&size=10"
+          }
+        },
+        {
+          "name": "[Lỗi 403] Khách hàng gọi API Admin bị chặn",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/admin/dashboard?nam=2026"
+          }
+        }
+      ]
+    }
+  ]
+}

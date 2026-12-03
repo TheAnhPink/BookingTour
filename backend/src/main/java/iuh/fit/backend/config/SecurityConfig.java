@@ -84,6 +84,8 @@ public class SecurityConfig {
                         // Gợi ý tour theo cảm xúc AI (/insight) mở cho cả khách chưa đăng nhập
                         .requestMatchers(HttpMethod.POST, "/api/tour/ai-feeling").permitAll()
                         .requestMatchers("/api/gio-hang/**").permitAll()
+                        // Tài liệu API Swagger / OpenAPI
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         // Static file (ảnh tour upload lên)
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
