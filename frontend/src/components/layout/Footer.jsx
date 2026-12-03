@@ -20,7 +20,7 @@ export default function Footer() {
       {/* Dải đăng ký bản tin đơn giản */}
       <div className="bt-newsletter-row">
         <div className="bt-container bt-newsletter-inner">
-          <div className="bt-newsletter-label">ĐĂNG KÝ NHẬN BẢN TIN</div>
+          <div className="bt-newsletter-label">NHẬN THÔNG BÁO NẾU CÓ THÊM THÔNG TIN VỀ TOUR</div>
 
           {subscribed ? (
             <div className="bt-newsletter-done">
